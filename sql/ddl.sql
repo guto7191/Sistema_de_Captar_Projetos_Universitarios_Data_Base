@@ -19,6 +19,9 @@
 -- Todas as FKs usam ON DELETE RESTRICT ON UPDATE RESTRICT.
 -- =====================================================================
 
+-- Conexão em UTF-8 (sem isso, clientes em latin1 gravam os acentos com dupla codificação).
+SET NAMES utf8mb4;
+
 DROP DATABASE IF EXISTS sistema_captacao_projetos;
 
 CREATE DATABASE sistema_captacao_projetos

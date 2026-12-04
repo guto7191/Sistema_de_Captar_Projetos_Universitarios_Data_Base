@@ -59,7 +59,7 @@ docente_existe() {
 
 # Cliente mysql de dentro do container; o SQL chega pela entrada padrão.
 mysql_exec() {
-    docker compose exec -T -e MYSQL_PWD="$SENHA_ROOT" "$SERVICO" mysql -uroot "$@"
+    docker compose exec -T -e MYSQL_PWD="$SENHA_ROOT" "$SERVICO" mysql -uroot --default-character-set=utf8mb4 "$@"
 }
 
 # ---------- comandos ----------
@@ -135,7 +135,7 @@ cmd_shell() {
     local alvo=()
     banco_existe && alvo=("$BANCO")
     info "Abrindo o console do MySQL (saia com 'exit')..."
-    docker compose exec -e MYSQL_PWD="$SENHA_ROOT" "$SERVICO" mysql -uroot "${alvo[@]}"
+    docker compose exec -e MYSQL_PWD="$SENHA_ROOT" "$SERVICO" mysql -uroot --default-character-set=utf8mb4 "${alvo[@]}"
 }
 
 cmd_sql() {

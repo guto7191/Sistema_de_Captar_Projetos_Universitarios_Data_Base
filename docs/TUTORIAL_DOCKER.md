@@ -153,10 +153,10 @@ O script só encapsula comandos do Docker Compose. Os equivalentes manuais, na r
 |---|---|
 | `up` | `docker compose up -d --wait` |
 | `down` | `docker compose down` |
-| `ddl` | `docker compose exec -T mysql mysql -uroot -proot < sql/ddl.sql` |
-| `test` | `docker compose exec -T mysql mysql -uroot -proot --force --table sistema_captacao_projetos < sql/teste_ddl.sql` |
-| `seed` | `docker compose exec -T mysql mysql -uroot -proot sistema_captacao_projetos < sql/povoamento.sql` (depois do `test`) |
-| `shell` | `docker compose exec mysql mysql -uroot -proot sistema_captacao_projetos` |
+| `ddl` | `docker compose exec -T mysql mysql -uroot -proot --default-character-set=utf8mb4 < sql/ddl.sql` |
+| `test` | `docker compose exec -T mysql mysql -uroot -proot --default-character-set=utf8mb4 --force --table sistema_captacao_projetos < sql/teste_ddl.sql` |
+| `seed` | `docker compose exec -T mysql mysql -uroot -proot --default-character-set=utf8mb4 sistema_captacao_projetos < sql/povoamento.sql` (depois do `test`) |
+| `shell` | `docker compose exec mysql mysql -uroot -proot --default-character-set=utf8mb4 sistema_captacao_projetos` |
 | `logs` | `docker compose logs -f mysql` |
 | `status` | `docker compose ps` |
 
@@ -175,5 +175,6 @@ O script só encapsula comandos do Docker Compose. Os equivalentes manuais, na r
 | DBeaver: *"Public Key Retrieval is not allowed"* | Ajuste as propriedades do driver (seção 7, passo 4) |
 | DBeaver: *"Unknown database 'sistema_captacao_projetos'"* | O container foi reiniciado e o banco sumiu. Rode `./scripts/db.sh ddl` |
 | `bash: ./scripts/db.sh: Permission denied` | `chmod +x scripts/db.sh` (ou rode `bash scripts/db.sh ...`) |
+| Acentos aparecem como `Ã©`, `Ãª`, `Ã§` | O SQL foi executado por um cliente conectado sem utf8mb4 e o texto foi gravado com dupla codificação. Rode `./scripts/db.sh reset`; em execuções manuais, use `--default-character-set=utf8mb4` |
 
 **Sobre a versão:** o MySQL 8.2 é uma versão *Innovation* que já não recebe atualizações. Ela é usada por exigência do projeto; para um ambiente de produção seria preferível uma versão LTS (8.0 ou 8.4).

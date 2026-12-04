@@ -12,6 +12,9 @@
 -- Dados fictícios baseados no exemplo prático do minimundo (seção 4).
 -- =====================================================================
 
+-- Conexão em UTF-8 (sem isso, clientes em latin1 gravam os acentos com dupla codificação).
+SET NAMES utf8mb4;
+
 USE sistema_captacao_projetos;
 
 
