@@ -17,6 +17,7 @@ readonly BANCO="sistema_captacao_projetos"
 readonly SENHA_ROOT="root"          # igual ao docker-compose.yml
 readonly DDL="sql/ddl.sql"
 readonly TESTE="sql/teste_ddl.sql"
+readonly POVOAMENTO="sql/povoamento.sql"
 
 # ---------- saída colorida (desligada fora de terminal) ----------
 if [[ -t 1 ]]; then
@@ -50,6 +51,10 @@ verificar_rodando() {
 
 banco_existe() {
     [[ -n "$(mysql_exec -N -e "SHOW DATABASES LIKE '$BANCO';")" ]]
+}
+
+docente_existe() {
+    [[ "$(mysql_exec -N "$BANCO" -e "SELECT COUNT(*) FROM DOCENTE WHERE Matricula = '$1';")" != "0" ]]
 }
 
 # Cliente mysql de dentro do container; o SQL chega pela entrada padrão.
@@ -97,9 +102,32 @@ cmd_test() {
     ok "Teste concluído. Confira se Esperado = Encontrado na tabela acima."
 }
 
+cmd_seed() {
+    verificar_rodando
+    banco_existe || erro "o banco $BANCO não existe. Rode antes: ./scripts/db.sh ddl"
+    # O povoamento continua os dados do teste (D001, P001...).
+    if ! docente_existe D001; then
+        aviso "dados do teste ausentes; executando $TESTE antes do povoamento."
+        cmd_test
+    fi
+    docente_existe D004 \
+        && erro "o banco já está povoado. Para recomeçar: ./scripts/db.sh reset"
+    info "Executando $POVOAMENTO..."
+    # Sem --force: qualquer erro aqui é um defeito do povoamento.
+    mysql_exec "$BANCO" < "$POVOAMENTO"
+    mysql_exec --table "$BANCO" -e "
+        SELECT (SELECT COUNT(*) FROM DOCENTE)              AS Docentes,
+               (SELECT COUNT(*) FROM PROJETO_ACADEMICO)    AS Projetos,
+               (SELECT COUNT(*) FROM EMPRESA)              AS Empresas,
+               (SELECT COUNT(*) FROM OPORTUNIDADE)         AS Oportunidades,
+               (SELECT COUNT(*) FROM DESAFIO)              AS Desafios;"
+    ok "Povoamento aplicado."
+}
+
 cmd_reset() {
     cmd_ddl
     cmd_test
+    cmd_seed
 }
 
 cmd_shell() {
@@ -134,7 +162,8 @@ Comandos:
   restart       down + up (o banco volta vazio)
   ddl           Aplica $DDL (recria o banco $BANCO)
   test          Executa $TESTE (inserções válidas e inválidas)
-  reset         ddl + test (recria e popula o banco sem reiniciar o container)
+  seed          Executa $POVOAMENTO (roda o test antes, se preciso)
+  reset         ddl + test + seed (recria e povoa o banco sem reiniciar o container)
   shell         Abre o console mysql no banco $BANCO
   sql <arquivo> Executa um arquivo .sql do host no banco
   logs          Mostra os logs do MySQL (Ctrl+C para sair)
@@ -162,6 +191,7 @@ main() {
         restart) cmd_restart ;;
         ddl)     cmd_ddl ;;
         test)    cmd_test ;;
+        seed)    cmd_seed ;;
         reset)   cmd_reset ;;
         shell)   cmd_shell ;;
         sql)     cmd_sql "$@" ;;

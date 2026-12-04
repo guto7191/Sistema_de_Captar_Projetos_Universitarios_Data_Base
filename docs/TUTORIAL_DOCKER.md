@@ -44,7 +44,8 @@ O container sobe **vazio**. O banco só é criado quando você roda `./scripts/d
 │   └── db.sh               # automação (up, ddl, test, shell...)
 └── sql/
     ├── ddl.sql             # cria o banco e as 20 tabelas
-    └── teste_ddl.sql       # inserções válidas e inválidas
+    ├── teste_ddl.sql       # inserções válidas e inválidas
+    └── povoamento.sql      # povoamento com volume médio (roda após o teste)
 ```
 
 A pasta `sql/` é montada **somente leitura** em `/sql` dentro do container.
@@ -57,6 +58,7 @@ Na raiz do repositório:
 ./scripts/db.sh up      # sobe o MySQL e espera ficar pronto (1ª vez baixa a imagem)
 ./scripts/db.sh ddl     # cria o banco e as tabelas
 ./scripts/db.sh test    # popula com dados de exemplo e testa as restrições
+./scripts/db.sh seed    # povoa o banco com volume médio de dados (sql/povoamento.sql)
 ./scripts/db.sh shell   # abre o console mysql
 ```
 
@@ -77,7 +79,8 @@ Uso: `./scripts/db.sh <comando> [argumentos]`
 | `restart` | `down` + `up`; o servidor volta vazio |
 | `ddl` | Aplica `sql/ddl.sql`, que apaga e recria o banco `sistema_captacao_projetos`. Ao final mostra quantas tabelas (esperado 20) e triggers (esperado 7) existem |
 | `test` | Executa `sql/teste_ddl.sql`. Exige que o `ddl` já tenha sido aplicado |
-| `reset` | `ddl` + `test`: recria e popula o banco sem reiniciar o container |
+| `seed` | Executa `sql/povoamento.sql` (80 docentes, 150 projetos, 60 empresas, 120 desafios/oportunidades). Se os dados do teste não existirem, roda o `test` antes. Recusa se o banco já estiver povoado |
+| `reset` | `ddl` + `test` + `seed`: recria e povoa o banco sem reiniciar o container |
 | `shell` | Abre o console `mysql` já conectado ao banco (sair com `exit`) |
 | `sql <arquivo>` | Executa um arquivo `.sql` do seu computador no banco |
 | `logs` | Mostra os logs do MySQL em tempo real (`Ctrl+C` para sair) |
@@ -152,6 +155,7 @@ O script só encapsula comandos do Docker Compose. Os equivalentes manuais, na r
 | `down` | `docker compose down` |
 | `ddl` | `docker compose exec -T mysql mysql -uroot -proot < sql/ddl.sql` |
 | `test` | `docker compose exec -T mysql mysql -uroot -proot --force --table sistema_captacao_projetos < sql/teste_ddl.sql` |
+| `seed` | `docker compose exec -T mysql mysql -uroot -proot sistema_captacao_projetos < sql/povoamento.sql` (depois do `test`) |
 | `shell` | `docker compose exec mysql mysql -uroot -proot sistema_captacao_projetos` |
 | `logs` | `docker compose logs -f mysql` |
 | `status` | `docker compose ps` |
