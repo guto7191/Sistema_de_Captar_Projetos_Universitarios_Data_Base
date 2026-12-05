@@ -14,15 +14,15 @@
 --
 -- Totais após teste_ddl.sql + povoamento.sql:
 --   DEPARTAMENTO 6, AREA_CONHECIMENTO 18, EXPERTISE 40, SETOR_INDUSTRIAL 10,
---   DOCENTE 80, PROJETO_ACADEMICO 150, EMPRESA 60, DESAFIO_OPORTUNIDADE 120
---   (71 oportunidades, 49 desafios).
+--   DOCENTE 80, PROJETO_ACADEMICO 150, EMPRESA 60, DESAFIO_OPORTUNIDADE 136
+--   (Tipo: 76 OPORTUNIDADE, 60 DESAFIO).
 --
 -- ---------------------------------------------------------------------
 -- CASOS-LIMITE PLANEJADOS (perguntas da seção 5 do minimundo)
 -- ---------------------------------------------------------------------
 -- P1 Docentes compatíveis com um desafio/oportunidade
 --    * DO01, DO19, DO34, DO97: vários docentes compatíveis (registro direto
---      em DOCENTE_OPORTUNIDADE) e também pelo caminho área → expertise.
+--      em DOCENTE_DESAFIO_OPORTUNIDADE) e também pelo caminho área → expertise.
 --    * A18 (Nanotecnologia) não tem nenhuma expertise: DO41 e DO113 exigem
 --      só A18, então o caminho por área não encontra docentes.
 -- P2 Portfólio dos docentes
@@ -37,16 +37,18 @@
 -- P4 Empresas nos setores de uma oportunidade
 --    * S01, S02 e S09 têm muitas empresas; várias empresas atuam em 2–3 setores.
 --    * S08 (Mineração) não tem empresas: oportunidades DO88–DO92 sem empresas.
--- P5 Empresas com interesse / implementação
+-- P5 Empresas com interesse / implementação (IMPLEMENTA liga empresa,
+--    projeto e demanda)
 --    * Históricos de interesse com evolução BAIXO → MEDIO → ALTO no mesmo par
 --      (ex.: 11000001000101/DO04, 11000005000105/DO19).
---    * Reimplementação: 11000001000101/P005 e 11000014000114/P060
---      (mesmo par com duas datas).
---    * Sem interesse nem implementação: 11000015000115 e 11000055000155 a
---      11000058000158.
+--    * Reimplementação: 11000001000101/P005 (mesmo par com duas datas).
+--    * Implementação atendendo a 2 demandas (ternário): 11000001000101/P059,
+--      11000002000102/P042, 11000040000140/P042.
+--    * Sem interesse nem implementação: 11000013000113, 11000014000114,
+--      11000015000115, 11000046000146 e 11000055000155 a 11000058000158.
 -- P6 Oportunidades sem docentes compatíveis
 --    * DO03 (do teste), DO11, DO27, DO41, DO54, DO68, DO82, DO92, DO103,
---      DO113, DO115.
+--      DO113, DO115; e as demandas DO121–DO136 (ligadas a implementações).
 -- P7 Projetos semelhantes à demanda (busca textual em Titulo/Descricao)
 --    * Termos repetidos entre projetos e demandas: "embalagens", "previsão",
 --      "inspeção", "corrosão", "eólica", "rastreabilidade", "efluentes",
@@ -1120,8 +1122,8 @@ INSERT INTO DOCENTE_PROJETO_ACADEMICO (Matricula, Cod_projeto) VALUES
 -- =====================================================================
 -- EMPRESAS (CNPJ 110000NN0001NN, NN = 01–58)
 -- S04 (Têxtil) tem empresas mas nenhum desafio; S08 (Mineração) não tem
--- empresas. 11000015000115 e 11000055000155 a 11000058000158 não têm
--- interesse nem implementação.
+-- empresas. 11000013000113, 11000014000114, 11000015000115, 11000046000146
+-- e 11000055000155 a 11000058000158 não têm interesse nem implementação.
 -- =====================================================================
 
 INSERT INTO EMPRESA
@@ -1311,163 +1313,159 @@ INSERT INTO EMPRESA_SETOR_INDUSTRIAL (CNPJ, Cod_setor) VALUES
 -- =====================================================================
 -- DESAFIOS E OPORTUNIDADES (DO04–DO120)
 -- Em cada setor, os primeiros códigos são OPORTUNIDADES e os últimos são
--- DESAFIOS (ver as listas de subclasse logo abaixo).
--- ATENDIDO/ARQUIVADO: identificados entre 2022 e 2023.
+-- DESAFIOS (coluna Tipo).
+-- ATENDIDO/ARQUIVADO: identificados entre 2022 e 2023; as demandas antigas
+-- DO121–DO136 (2019–2023, ligadas a implementações) ficam no fim da lista.
 -- S04 (Têxtil) não tem desafios nem oportunidades.
 -- =====================================================================
 
 INSERT INTO DESAFIO_OPORTUNIDADE
-    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao) VALUES
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo) VALUES
     -- S01 Alimentos
-    ('DO04', 'S01', 'Reduzir o desperdício de embalagens na expedição',          '2023-02-10', 'ALTA',  'EM_ANALISE'),
-    ('DO05', 'S01', 'Previsão de demanda de produtos perecíveis',                '2024-03-05', 'MEDIA', 'ABERTO'),
-    ('DO06', 'S01', 'Aumentar a vida de prateleira de laticínios',               '2022-05-20', 'ALTA',  'ATENDIDO'),
-    ('DO07', 'S01', 'Rastreabilidade de lotes da fazenda à gôndola',             '2024-08-14', 'ALTA',  'ABERTO'),
-    ('DO08', 'S01', 'Reúso de água em processos de lavagem',                     '2023-09-01', 'MEDIA', 'EM_ANALISE'),
-    ('DO09', 'S01', 'Inspeção automática de frutas por imagem',                  '2025-01-20', 'MEDIA', 'ABERTO'),
-    ('DO10', 'S01', 'Robotização da paletização de caixas',                      '2025-06-11', 'BAIXA', 'ABERTO'),
-    ('DO11', 'S01', 'Embalagens comestíveis à base de proteínas',                '2026-02-03', 'BAIXA', 'ABERTO'),
-    ('DO12', 'S01', 'Valorização do soro de leite',                              '2022-11-08', 'MEDIA', 'ARQUIVADO'),
-    ('DO13', 'S01', 'Contaminação microbiológica em linhas de envase',           '2024-04-22', 'ALTA',  'ABERTO'),
-    ('DO14', 'S01', 'Alto consumo de energia em câmaras frias',                  '2023-07-15', 'MEDIA', 'EM_ANALISE'),
-    ('DO15', 'S01', 'Perdas por variação de peso em pacotes',                    '2022-03-30', 'MEDIA', 'ATENDIDO'),
-    ('DO16', 'S01', 'Tratamento de efluentes com alta carga orgânica',           '2024-10-02', 'ALTA',  'ABERTO'),
-    ('DO17', 'S01', 'Paradas não planejadas em envasadoras (manutenção preditiva)', '2025-03-18', 'ALTA', 'EM_ANALISE'),
-    ('DO18', 'S01', 'Rejeição sensorial de novos produtos',                      '2026-05-25', 'BAIXA', 'ABERTO'),
+    ('DO04', 'S01', 'Reduzir o desperdício de embalagens na expedição',          '2023-02-10', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO05', 'S01', 'Previsão de demanda de produtos perecíveis',                '2024-03-05', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO06', 'S01', 'Aumentar a vida de prateleira de laticínios',               '2022-05-20', 'ALTA',  'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO07', 'S01', 'Rastreabilidade de lotes da fazenda à gôndola',             '2024-08-14', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO08', 'S01', 'Reúso de água em processos de lavagem',                     '2023-09-01', 'MEDIA', 'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO09', 'S01', 'Inspeção automática de frutas por imagem',                  '2025-01-20', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO10', 'S01', 'Robotização da paletização de caixas',                      '2025-06-11', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO11', 'S01', 'Embalagens comestíveis à base de proteínas',                '2026-02-03', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO12', 'S01', 'Valorização do soro de leite',                              '2022-11-08', 'MEDIA', 'ARQUIVADO', 'OPORTUNIDADE'),
+    ('DO13', 'S01', 'Contaminação microbiológica em linhas de envase',           '2024-04-22', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO14', 'S01', 'Alto consumo de energia em câmaras frias',                  '2023-07-15', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO15', 'S01', 'Perdas por variação de peso em pacotes',                    '2022-03-30', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO16', 'S01', 'Tratamento de efluentes com alta carga orgânica',           '2024-10-02', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO17', 'S01', 'Paradas não planejadas em envasadoras (manutenção preditiva)', '2025-03-18', 'ALTA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO18', 'S01', 'Rejeição sensorial de novos produtos',                      '2026-05-25', 'BAIXA', 'ABERTO', 'DESAFIO'),
     -- S02 Energia
-    ('DO19', 'S02', 'Previsão de geração eólica para o mercado de curto prazo',  '2023-01-12', 'ALTA',  'EM_ANALISE'),
-    ('DO20', 'S02', 'Limpeza automatizada de usinas fotovoltaicas',              '2024-02-28', 'MEDIA', 'ABERTO'),
-    ('DO21', 'S02', 'Armazenamento de energia com baterias de segunda vida',     '2024-06-17', 'ALTA',  'ABERTO'),
-    ('DO22', 'S02', 'Manutenção preditiva de aerogeradores',                     '2023-05-09', 'ALTA',  'EM_ANALISE'),
-    ('DO23', 'S02', 'Inversores nacionais para microgeração fotovoltaica',       '2022-04-26', 'MEDIA', 'ATENDIDO'),
-    ('DO24', 'S02', 'Monitoramento remoto de subestações',                       '2025-02-14', 'MEDIA', 'ABERTO'),
-    ('DO25', 'S02', 'Previsão de carga por subestação',                          '2025-09-03', 'MEDIA', 'ABERTO'),
-    ('DO26', 'S02', 'Usinas fotovoltaicas flutuantes',                           '2022-08-19', 'BAIXA', 'ARQUIVADO'),
-    ('DO27', 'S02', 'Hidrogênio verde a partir de energia eólica',               '2026-03-10', 'ALTA',  'ABERTO'),
-    ('DO28', 'S02', 'Corrosão em torres eólicas litorâneas',                     '2023-10-05', 'ALTA',  'EM_ANALISE'),
-    ('DO29', 'S02', 'Harmônicos gerados por inversores na rede',                 '2024-01-23', 'MEDIA', 'ABERTO'),
-    ('DO30', 'S02', 'Ataques cibernéticos a sistemas supervisórios',             '2024-11-12', 'ALTA',  'ABERTO'),
-    ('DO31', 'S02', 'Furto de energia em redes de distribuição',                 '2022-06-30', 'MEDIA', 'ATENDIDO'),
-    ('DO32', 'S02', 'Queima de transformadores por sobrecarga',                  '2025-04-08', 'MEDIA', 'ABERTO'),
-    ('DO33', 'S02', 'Fadiga em pás de aerogeradores',                            '2026-01-27', 'ALTA',  'ABERTO'),
+    ('DO19', 'S02', 'Previsão de geração eólica para o mercado de curto prazo',  '2023-01-12', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO20', 'S02', 'Limpeza automatizada de usinas fotovoltaicas',              '2024-02-28', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO21', 'S02', 'Armazenamento de energia com baterias de segunda vida',     '2024-06-17', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO22', 'S02', 'Manutenção preditiva de aerogeradores',                     '2023-05-09', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO23', 'S02', 'Inversores nacionais para microgeração fotovoltaica',       '2022-04-26', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO24', 'S02', 'Monitoramento remoto de subestações',                       '2025-02-14', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO25', 'S02', 'Previsão de carga por subestação',                          '2025-09-03', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO26', 'S02', 'Usinas fotovoltaicas flutuantes',                           '2022-08-19', 'BAIXA', 'ARQUIVADO', 'OPORTUNIDADE'),
+    ('DO27', 'S02', 'Hidrogênio verde a partir de energia eólica',               '2026-03-10', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO28', 'S02', 'Corrosão em torres eólicas litorâneas',                     '2023-10-05', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO29', 'S02', 'Harmônicos gerados por inversores na rede',                 '2024-01-23', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO30', 'S02', 'Ataques cibernéticos a sistemas supervisórios',             '2024-11-12', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO31', 'S02', 'Furto de energia em redes de distribuição',                 '2022-06-30', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO32', 'S02', 'Queima de transformadores por sobrecarga',                  '2025-04-08', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO33', 'S02', 'Fadiga em pás de aerogeradores',                            '2026-01-27', 'ALTA',  'ABERTO', 'DESAFIO'),
     -- S03 Automotivo
-    ('DO34', 'S03', 'Inspeção automática de soldas em carrocerias',              '2023-03-16', 'ALTA',  'EM_ANALISE'),
-    ('DO35', 'S03', 'Compósitos leves para peças automotivas',                   '2022-09-21', 'MEDIA', 'ATENDIDO'),
-    ('DO36', 'S03', 'Carregadores rápidos para veículos elétricos',              '2024-05-06', 'ALTA',  'ABERTO'),
-    ('DO37', 'S03', 'Robôs colaborativos na montagem final',                     '2024-09-30', 'MEDIA', 'ABERTO'),
-    ('DO38', 'S03', 'Gestão de baterias de veículos elétricos',                  '2025-03-25', 'ALTA',  'ABERTO'),
-    ('DO39', 'S03', 'Medição dimensional óptica de peças estampadas',            '2023-06-02', 'MEDIA', 'EM_ANALISE'),
-    ('DO40', 'S03', 'Software embarcado com testes automatizados',               '2025-07-15', 'MEDIA', 'ABERTO'),
-    ('DO41', 'S03', 'Revestimentos nanoestruturados contra corrosão',            '2026-04-09', 'BAIXA', 'ABERTO'),
-    ('DO42', 'S03', 'Sequenciamento de pedidos na montadora',                    '2022-02-11', 'BAIXA', 'ARQUIVADO'),
-    ('DO43', 'S03', 'Retrabalho na pintura de carrocerias',                      '2024-03-12', 'ALTA',  'EM_ANALISE'),
-    ('DO44', 'S03', 'Gargalos na linha de pintura',                              '2025-05-20', 'MEDIA', 'ABERTO'),
-    ('DO45', 'S03', 'Falhas por fadiga em suspensões',                           '2022-07-07', 'MEDIA', 'ATENDIDO'),
-    ('DO46', 'S03', 'Atrasos no abastecimento das linhas de montagem',           '2024-12-03', 'MEDIA', 'ABERTO'),
-    ('DO47', 'S03', 'Vulnerabilidades em centrais eletrônicas',                  '2026-02-18', 'ALTA',  'ABERTO'),
-    ('DO48', 'S03', 'Variabilidade em peças injetadas',                          '2023-08-29', 'MEDIA', 'EM_ANALISE'),
+    ('DO34', 'S03', 'Inspeção automática de soldas em carrocerias',              '2023-03-16', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO35', 'S03', 'Compósitos leves para peças automotivas',                   '2022-09-21', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO36', 'S03', 'Carregadores rápidos para veículos elétricos',              '2024-05-06', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO37', 'S03', 'Robôs colaborativos na montagem final',                     '2024-09-30', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO38', 'S03', 'Gestão de baterias de veículos elétricos',                  '2025-03-25', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO39', 'S03', 'Medição dimensional óptica de peças estampadas',            '2023-06-02', 'MEDIA', 'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO40', 'S03', 'Software embarcado com testes automatizados',               '2025-07-15', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO41', 'S03', 'Revestimentos nanoestruturados contra corrosão',            '2026-04-09', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO42', 'S03', 'Sequenciamento de pedidos na montadora',                    '2022-02-11', 'BAIXA', 'ARQUIVADO', 'OPORTUNIDADE'),
+    ('DO43', 'S03', 'Retrabalho na pintura de carrocerias',                      '2024-03-12', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO44', 'S03', 'Gargalos na linha de pintura',                              '2025-05-20', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO45', 'S03', 'Falhas por fadiga em suspensões',                           '2022-07-07', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO46', 'S03', 'Atrasos no abastecimento das linhas de montagem',           '2024-12-03', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO47', 'S03', 'Vulnerabilidades em centrais eletrônicas',                  '2026-02-18', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO48', 'S03', 'Variabilidade em peças injetadas',                          '2023-08-29', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
     -- S05 Saúde
-    ('DO49', 'S05', 'Diagnóstico assistido por imagens médicas',                 '2023-04-11', 'ALTA',  'EM_ANALISE'),
-    ('DO50', 'S05', 'Chatbot para triagem de pacientes',                         '2024-07-22', 'MEDIA', 'ABERTO'),
-    ('DO51', 'S05', 'Previsão de demanda de medicamentos',                       '2024-10-30', 'MEDIA', 'ABERTO'),
-    ('DO52', 'S05', 'Simulação do fluxo de pacientes em emergências',            '2022-05-05', 'MEDIA', 'ATENDIDO'),
-    ('DO53', 'S05', 'Monitoramento remoto de pacientes crônicos',                '2025-08-19', 'ALTA',  'ABERTO'),
-    ('DO54', 'S05', 'Biossensores para diagnóstico rápido',                      '2026-06-02', 'MEDIA', 'ABERTO'),
-    ('DO55', 'S05', 'Robôs para desinfecção de ambientes',                       '2025-11-11', 'BAIXA', 'ABERTO'),
-    ('DO56', 'S05', 'Vazamento de dados de pacientes',                           '2024-02-06', 'ALTA',  'ABERTO'),
-    ('DO57', 'S05', 'Falta de insumos hospitalares',                             '2023-11-14', 'ALTA',  'EM_ANALISE'),
-    ('DO58', 'S05', 'Erros em análises laboratoriais',                           '2022-10-17', 'MEDIA', 'ATENDIDO'),
-    ('DO59', 'S05', 'Falhas em equipamentos sensíveis a variações de energia',   '2025-01-29', 'MEDIA', 'ABERTO'),
-    ('DO60', 'S05', 'Glosas no faturamento hospitalar',                          '2022-03-08', 'BAIXA', 'ARQUIVADO'),
+    ('DO49', 'S05', 'Diagnóstico assistido por imagens médicas',                 '2023-04-11', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO50', 'S05', 'Chatbot para triagem de pacientes',                         '2024-07-22', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO51', 'S05', 'Previsão de demanda de medicamentos',                       '2024-10-30', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO52', 'S05', 'Simulação do fluxo de pacientes em emergências',            '2022-05-05', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO53', 'S05', 'Monitoramento remoto de pacientes crônicos',                '2025-08-19', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO54', 'S05', 'Biossensores para diagnóstico rápido',                      '2026-06-02', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO55', 'S05', 'Robôs para desinfecção de ambientes',                       '2025-11-11', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO56', 'S05', 'Vazamento de dados de pacientes',                           '2024-02-06', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO57', 'S05', 'Falta de insumos hospitalares',                             '2023-11-14', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO58', 'S05', 'Erros em análises laboratoriais',                           '2022-10-17', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO59', 'S05', 'Falhas em equipamentos sensíveis a variações de energia',   '2025-01-29', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO60', 'S05', 'Glosas no faturamento hospitalar',                          '2022-03-08', 'BAIXA', 'ARQUIVADO', 'DESAFIO'),
     -- S06 Agronegócio
-    ('DO61', 'S06', 'Previsão de safra com dados climáticos e de satélite',      '2023-02-07', 'ALTA',  'EM_ANALISE'),
-    ('DO62', 'S06', 'Detecção de pragas por drones',                             '2024-04-15', 'ALTA',  'ABERTO'),
-    ('DO63', 'S06', 'Irrigação inteligente com sensores de solo',                '2023-08-21', 'MEDIA', 'ATENDIDO'),
-    ('DO64', 'S06', 'Rastreabilidade de grãos até o porto',                      '2024-09-09', 'MEDIA', 'ABERTO'),
-    ('DO65', 'S06', 'Colheita robotizada de frutas',                             '2025-03-04', 'MEDIA', 'ABERTO'),
-    ('DO66', 'S06', 'Biogás a partir de resíduos agroindustriais',               '2024-06-26', 'MEDIA', 'ABERTO'),
-    ('DO67', 'S06', 'Etanol de segunda geração a partir de bagaço',              '2022-01-18', 'ALTA',  'ATENDIDO'),
-    ('DO68', 'S06', 'Nanofertilizantes de liberação controlada',                 '2026-07-14', 'BAIXA', 'ABERTO'),
-    ('DO69', 'S06', 'Ordenha automatizada em pequenas propriedades',             '2022-12-12', 'BAIXA', 'ARQUIVADO'),
-    ('DO70', 'S06', 'Perdas de grãos em silos por aquecimento',                  '2023-05-30', 'ALTA',  'EM_ANALISE'),
-    ('DO71', 'S06', 'Filas de caminhões em terminais de grãos',                  '2024-01-10', 'MEDIA', 'ABERTO'),
-    ('DO72', 'S06', 'Secagem irregular de grãos',                                '2022-08-23', 'MEDIA', 'ATENDIDO'),
-    ('DO73', 'S06', 'Custos altos na coleta de leite',                           '2025-06-30', 'MEDIA', 'ABERTO'),
-    ('DO74', 'S06', 'Efluentes de vinícolas na safra',                           '2025-10-21', 'BAIXA', 'ABERTO'),
-    ('DO75', 'S06', 'Baixa qualidade na fermentação do cacau',                   '2026-03-31', 'MEDIA', 'ABERTO'),
+    ('DO61', 'S06', 'Previsão de safra com dados climáticos e de satélite',      '2023-02-07', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO62', 'S06', 'Detecção de pragas por drones',                             '2024-04-15', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO63', 'S06', 'Irrigação inteligente com sensores de solo',                '2023-08-21', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO64', 'S06', 'Rastreabilidade de grãos até o porto',                      '2024-09-09', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO65', 'S06', 'Colheita robotizada de frutas',                             '2025-03-04', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO66', 'S06', 'Biogás a partir de resíduos agroindustriais',               '2024-06-26', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO67', 'S06', 'Etanol de segunda geração a partir de bagaço',              '2022-01-18', 'ALTA',  'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO68', 'S06', 'Nanofertilizantes de liberação controlada',                 '2026-07-14', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO69', 'S06', 'Ordenha automatizada em pequenas propriedades',             '2022-12-12', 'BAIXA', 'ARQUIVADO', 'OPORTUNIDADE'),
+    ('DO70', 'S06', 'Perdas de grãos em silos por aquecimento',                  '2023-05-30', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO71', 'S06', 'Filas de caminhões em terminais de grãos',                  '2024-01-10', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO72', 'S06', 'Secagem irregular de grãos',                                '2022-08-23', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO73', 'S06', 'Custos altos na coleta de leite',                           '2025-06-30', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO74', 'S06', 'Efluentes de vinícolas na safra',                           '2025-10-21', 'BAIXA', 'ABERTO', 'DESAFIO'),
+    ('DO75', 'S06', 'Baixa qualidade na fermentação do cacau',                   '2026-03-31', 'MEDIA', 'ABERTO', 'DESAFIO'),
     -- S07 Construção civil
-    ('DO76', 'S07', 'Blocos de construção com plástico reciclado',               '2024-02-19', 'MEDIA', 'ABERTO'),
-    ('DO77', 'S07', 'Lean construction em canteiros de obra',                    '2023-07-03', 'MEDIA', 'EM_ANALISE'),
-    ('DO78', 'S07', 'Automação de estações de tratamento de água',               '2022-04-12', 'ALTA',  'ATENDIDO'),
-    ('DO79', 'S07', 'Monitoramento estrutural com sensores sem fio',             '2024-11-25', 'ALTA',  'ABERTO'),
-    ('DO80', 'S07', 'Medição remota de consumo de água',                         '2025-01-13', 'MEDIA', 'ABERTO'),
-    ('DO81', 'S07', 'Reúso de água cinza em edifícios',                          '2025-08-05', 'BAIXA', 'ABERTO'),
-    ('DO82', 'S07', 'Concreto com nanossílica',                                  '2026-05-12', 'BAIXA', 'ABERTO'),
-    ('DO83', 'S07', 'Corrosão de armaduras em edifícios litorâneos',             '2023-03-27', 'ALTA',  'EM_ANALISE'),
-    ('DO84', 'S07', 'Variação na resistência do concreto',                       '2022-06-14', 'MEDIA', 'ATENDIDO'),
-    ('DO85', 'S07', 'Perdas de água na rede de distribuição',                    '2024-08-01', 'ALTA',  'ABERTO'),
-    ('DO86', 'S07', 'Desperdício de materiais em obras',                         '2022-11-29', 'BAIXA', 'ARQUIVADO'),
-    ('DO87', 'S07', 'Atrasos na entrega de pré-moldados',                        '2025-12-09', 'MEDIA', 'ABERTO'),
+    ('DO76', 'S07', 'Blocos de construção com plástico reciclado',               '2024-02-19', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO77', 'S07', 'Lean construction em canteiros de obra',                    '2023-07-03', 'MEDIA', 'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO78', 'S07', 'Automação de estações de tratamento de água',               '2022-04-12', 'ALTA',  'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO79', 'S07', 'Monitoramento estrutural com sensores sem fio',             '2024-11-25', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO80', 'S07', 'Medição remota de consumo de água',                         '2025-01-13', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO81', 'S07', 'Reúso de água cinza em edifícios',                          '2025-08-05', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO82', 'S07', 'Concreto com nanossílica',                                  '2026-05-12', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO83', 'S07', 'Corrosão de armaduras em edifícios litorâneos',             '2023-03-27', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO84', 'S07', 'Variação na resistência do concreto',                       '2022-06-14', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO85', 'S07', 'Perdas de água na rede de distribuição',                    '2024-08-01', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO86', 'S07', 'Desperdício de materiais em obras',                         '2022-11-29', 'BAIXA', 'ARQUIVADO', 'DESAFIO'),
+    ('DO87', 'S07', 'Atrasos na entrega de pré-moldados',                        '2025-12-09', 'MEDIA', 'ABERTO', 'DESAFIO'),
     -- S08 Mineração
-    ('DO88', 'S08', 'Blendagem otimizada de minério',                            '2024-03-21', 'MEDIA', 'ABERTO'),
-    ('DO89', 'S08', 'Inspeção de correias transportadoras por imagem',           '2024-10-16', 'MEDIA', 'ABERTO'),
-    ('DO90', 'S08', 'Classificação automática de chapas de rochas',              '2023-01-24', 'BAIXA', 'ATENDIDO'),
-    ('DO91', 'S08', 'Robôs para inspeção de minerodutos',                        '2025-04-29', 'MEDIA', 'ABERTO'),
-    ('DO92', 'S08', 'Separação de rejeitos com membranas',                       '2026-08-06', 'BAIXA', 'ABERTO'),
-    ('DO93', 'S08', 'Corrosão e abrasão em minerodutos',                         '2023-09-18', 'ALTA',  'EM_ANALISE'),
-    ('DO94', 'S08', 'Consumo excessivo de água no beneficiamento',               '2024-05-28', 'ALTA',  'ABERTO'),
-    ('DO95', 'S08', 'Falhas em britadores',                                      '2025-07-08', 'MEDIA', 'ABERTO'),
-    ('DO96', 'S08', 'Poeira em pátios de estocagem',                             '2022-09-13', 'BAIXA', 'ARQUIVADO'),
+    ('DO88', 'S08', 'Blendagem otimizada de minério',                            '2024-03-21', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO89', 'S08', 'Inspeção de correias transportadoras por imagem',           '2024-10-16', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO90', 'S08', 'Classificação automática de chapas de rochas',              '2023-01-24', 'BAIXA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO91', 'S08', 'Robôs para inspeção de minerodutos',                        '2025-04-29', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO92', 'S08', 'Separação de rejeitos com membranas',                       '2026-08-06', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO93', 'S08', 'Corrosão e abrasão em minerodutos',                         '2023-09-18', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO94', 'S08', 'Consumo excessivo de água no beneficiamento',               '2024-05-28', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO95', 'S08', 'Falhas em britadores',                                      '2025-07-08', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO96', 'S08', 'Poeira em pátios de estocagem',                             '2022-09-13', 'BAIXA', 'ARQUIVADO', 'DESAFIO'),
     -- S09 Tecnologia da informação
-    ('DO97',  'S09', 'Detecção de anomalias em redes industriais',               '2023-04-25', 'ALTA',  'EM_ANALISE'),
-    ('DO98',  'S09', 'Microsserviços para integração de chão de fábrica',        '2024-01-31', 'MEDIA', 'ABERTO'),
-    ('DO99',  'S09', 'Análise de texto em atendimento ao cliente',               '2024-07-08', 'MEDIA', 'ABERTO'),
-    ('DO100', 'S09', 'Data lakes para o agronegócio',                            '2025-02-24', 'MEDIA', 'ABERTO'),
-    ('DO101', 'S09', 'Plataformas de IoT para cidades inteligentes',             '2022-10-04', 'MEDIA', 'ATENDIDO'),
-    ('DO102', 'S09', 'Automação de testes em sistemas legados',                  '2025-09-22', 'BAIXA', 'ABERTO'),
-    ('DO103', 'S09', 'Agentes autônomos para operação de redes',                 '2026-04-27', 'BAIXA', 'ABERTO'),
-    ('DO104', 'S09', 'Lentidão na análise de logs de rede',                      '2022-02-22', 'MEDIA', 'ATENDIDO'),
-    ('DO105', 'S09', 'Ataques de ransomware em clientes industriais',            '2024-06-03', 'ALTA',  'ABERTO'),
-    ('DO106', 'S09', 'Falhas em atualizações de firmware',                       '2025-03-11', 'MEDIA', 'ABERTO'),
-    ('DO107', 'S09', 'Alto custo de infraestrutura em nuvem',                    '2023-12-18', 'MEDIA', 'EM_ANALISE'),
-    ('DO108', 'S09', 'Baixa qualidade de dados de clientes',                     '2022-07-26', 'BAIXA', 'ARQUIVADO'),
+    ('DO97',  'S09', 'Detecção de anomalias em redes industriais',               '2023-04-25', 'ALTA',  'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO98',  'S09', 'Microsserviços para integração de chão de fábrica',        '2024-01-31', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO99',  'S09', 'Análise de texto em atendimento ao cliente',               '2024-07-08', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO100', 'S09', 'Data lakes para o agronegócio',                            '2025-02-24', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO101', 'S09', 'Plataformas de IoT para cidades inteligentes',             '2022-10-04', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO102', 'S09', 'Automação de testes em sistemas legados',                  '2025-09-22', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO103', 'S09', 'Agentes autônomos para operação de redes',                 '2026-04-27', 'BAIXA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO104', 'S09', 'Lentidão na análise de logs de rede',                      '2022-02-22', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO105', 'S09', 'Ataques de ransomware em clientes industriais',            '2024-06-03', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO106', 'S09', 'Falhas em atualizações de firmware',                       '2025-03-11', 'MEDIA', 'ABERTO', 'DESAFIO'),
+    ('DO107', 'S09', 'Alto custo de infraestrutura em nuvem',                    '2023-12-18', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO108', 'S09', 'Baixa qualidade de dados de clientes',                     '2022-07-26', 'BAIXA', 'ARQUIVADO', 'DESAFIO'),
     -- S10 Química e petroquímica
-    ('DO109', 'S10', 'Catalisadores nacionais para hidrogenação',                '2022-03-15', 'ALTA',  'ATENDIDO'),
-    ('DO110', 'S10', 'Biodiesel com catalisadores heterogêneos',                 '2023-06-20', 'MEDIA', 'EM_ANALISE'),
-    ('DO111', 'S10', 'Reciclagem química de plásticos',                          '2024-04-03', 'ALTA',  'ABERTO'),
-    ('DO112', 'S10', 'Captura de CO2 por membranas',                             '2025-01-07', 'ALTA',  'ABERTO'),
-    ('DO113', 'S10', 'Nanocatalisadores para química fina',                      '2026-02-25', 'MEDIA', 'ABERTO'),
-    ('DO114', 'S10', 'Enzimas industriais por fermentação',                      '2024-09-17', 'MEDIA', 'ABERTO'),
-    ('DO115', 'S10', 'Controle avançado de reatores',                            '2025-05-26', 'MEDIA', 'ABERTO'),
-    ('DO116', 'S10', 'Corrosão em reatores e tanques',                           '2023-02-02', 'ALTA',  'EM_ANALISE'),
-    ('DO117', 'S10', 'Perda de solventes no processo',                           '2022-05-17', 'MEDIA', 'ARQUIVADO'),
-    ('DO118', 'S10', 'Efluentes com metais pesados',                             '2024-07-30', 'ALTA',  'ABERTO'),
-    ('DO119', 'S10', 'Alto consumo de energia na granulação de fertilizantes',   '2023-10-23', 'MEDIA', 'EM_ANALISE'),
-    ('DO120', 'S10', 'Riscos cibernéticos em plantas químicas',                  '2025-11-19', 'ALTA',  'ABERTO');
-
--- Especialização total e disjunta: cada código acima entra em exatamente
--- uma das duas listas.
-INSERT INTO OPORTUNIDADE (Cod_desafio_oportunidade) VALUES
-    ('DO04'), ('DO05'), ('DO06'), ('DO07'), ('DO08'), ('DO09'), ('DO10'), ('DO11'), ('DO12'),
-    ('DO19'), ('DO20'), ('DO21'), ('DO22'), ('DO23'), ('DO24'), ('DO25'), ('DO26'), ('DO27'),
-    ('DO34'), ('DO35'), ('DO36'), ('DO37'), ('DO38'), ('DO39'), ('DO40'), ('DO41'), ('DO42'),
-    ('DO49'), ('DO50'), ('DO51'), ('DO52'), ('DO53'), ('DO54'), ('DO55'),
-    ('DO61'), ('DO62'), ('DO63'), ('DO64'), ('DO65'), ('DO66'), ('DO67'), ('DO68'), ('DO69'),
-    ('DO76'), ('DO77'), ('DO78'), ('DO79'), ('DO80'), ('DO81'), ('DO82'),
-    ('DO88'), ('DO89'), ('DO90'), ('DO91'), ('DO92'),
-    ('DO97'), ('DO98'), ('DO99'), ('DO100'), ('DO101'), ('DO102'), ('DO103'),
-    ('DO109'), ('DO110'), ('DO111'), ('DO112'), ('DO113'), ('DO114'), ('DO115');
-
-INSERT INTO DESAFIO (Cod_desafio_oportunidade) VALUES
-    ('DO13'), ('DO14'), ('DO15'), ('DO16'), ('DO17'), ('DO18'),
-    ('DO28'), ('DO29'), ('DO30'), ('DO31'), ('DO32'), ('DO33'),
-    ('DO43'), ('DO44'), ('DO45'), ('DO46'), ('DO47'), ('DO48'),
-    ('DO56'), ('DO57'), ('DO58'), ('DO59'), ('DO60'),
-    ('DO70'), ('DO71'), ('DO72'), ('DO73'), ('DO74'), ('DO75'),
-    ('DO83'), ('DO84'), ('DO85'), ('DO86'), ('DO87'),
-    ('DO93'), ('DO94'), ('DO95'), ('DO96'),
-    ('DO104'), ('DO105'), ('DO106'), ('DO107'), ('DO108'),
-    ('DO116'), ('DO117'), ('DO118'), ('DO119'), ('DO120');
+    ('DO109', 'S10', 'Catalisadores nacionais para hidrogenação',                '2022-03-15', 'ALTA',  'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO110', 'S10', 'Biodiesel com catalisadores heterogêneos',                 '2023-06-20', 'MEDIA', 'EM_ANALISE', 'OPORTUNIDADE'),
+    ('DO111', 'S10', 'Reciclagem química de plásticos',                          '2024-04-03', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO112', 'S10', 'Captura de CO2 por membranas',                             '2025-01-07', 'ALTA',  'ABERTO', 'OPORTUNIDADE'),
+    ('DO113', 'S10', 'Nanocatalisadores para química fina',                      '2026-02-25', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO114', 'S10', 'Enzimas industriais por fermentação',                      '2024-09-17', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO115', 'S10', 'Controle avançado de reatores',                            '2025-05-26', 'MEDIA', 'ABERTO', 'OPORTUNIDADE'),
+    ('DO116', 'S10', 'Corrosão em reatores e tanques',                           '2023-02-02', 'ALTA',  'EM_ANALISE', 'DESAFIO'),
+    ('DO117', 'S10', 'Perda de solventes no processo',                           '2022-05-17', 'MEDIA', 'ARQUIVADO', 'DESAFIO'),
+    ('DO118', 'S10', 'Efluentes com metais pesados',                             '2024-07-30', 'ALTA',  'ABERTO', 'DESAFIO'),
+    ('DO119', 'S10', 'Alto consumo de energia na granulação de fertilizantes',   '2023-10-23', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO120', 'S10', 'Riscos cibernéticos em plantas químicas',                  '2025-11-19', 'ALTA',  'ABERTO', 'DESAFIO'),
+    -- Demandas antigas (2019–2021), já atendidas ou arquivadas, ligadas a
+    -- implementações anteriores a 2022
+    ('DO121', 'S01', 'Perdas por vencimento de derivados de leite', '2019-12-10', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO122', 'S06', 'Custo logístico da coleta de leite em propriedades rurais', '2021-02-15', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO123', 'S01', 'Refugo elevado no envase de bebidas', '2021-09-20', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO124', 'S10', 'Uso de polímeros reciclados em embalagens', '2020-06-08', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO125', 'S02', 'Expansão de parques eólicos no litoral', '2020-09-14', 'ALTA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO126', 'S02', 'Geração solar em áreas de reservatórios', '2020-11-03', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO127', 'S03', 'Tempo excessivo de setup na produção de autopeças', '2020-03-02', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO128', 'S03', 'Falhas de solda não detectadas na inspeção manual', '2019-06-17', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO129', 'S03', 'Quebra prematura de braços de suspensão', '2020-08-25', 'MEDIA', 'ATENDIDO', 'DESAFIO'),
+    ('DO130', 'S05', 'Superlotação do pronto-socorro', '2019-03-11', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO131', 'S10', 'Biodiesel com menor custo de catalisador', '2020-10-05', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO132', 'S10', 'Baixa uniformidade na granulação de fertilizantes', '2020-04-22', 'MEDIA', 'ARQUIVADO', 'DESAFIO'),
+    -- Demandas ligadas a implementações sem demanda correspondente
+    ('DO133', 'S02', 'Previsão de consumo de energia em edificações públicas', '2023-06-12', 'MEDIA', 'ATENDIDO', 'OPORTUNIDADE'),
+    ('DO134', 'S06', 'Planejamento de safra sem estimativa de produtividade', '2022-03-14', 'ALTA', 'ATENDIDO', 'DESAFIO'),
+    ('DO135', 'S05', 'Demora no atendimento inicial de pacientes', '2023-05-08', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO136', 'S03', 'Esforço físico e lesões na paletização de autopeças', '2022-02-03', 'MEDIA', 'ATENDIDO', 'DESAFIO');
 
 -- Relacionamento EXIGE. DO41 e DO113 exigem só A18 (sem expertise).
 INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Cod_area) VALUES
@@ -1588,17 +1586,33 @@ INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Co
     ('DO117', 'A17'),
     ('DO118', 'A10'), ('DO118', 'A17'),
     ('DO119', 'A03'), ('DO119', 'A17'),
-    ('DO120', 'A11'), ('DO120', 'A14');
+    ('DO120', 'A11'), ('DO120', 'A14'),
+    ('DO121', 'A06'), ('DO121', 'A16'),
+    ('DO122', 'A12'),
+    ('DO123', 'A13'), ('DO123', 'A03'),
+    ('DO124', 'A09'), ('DO124', 'A17'),
+    ('DO125', 'A07'), ('DO125', 'A06'),
+    ('DO126', 'A07'), ('DO126', 'A08'),
+    ('DO127', 'A03'),
+    ('DO128', 'A02'), ('DO128', 'A13'),
+    ('DO129', 'A09'),
+    ('DO130', 'A03'), ('DO130', 'A06'),
+    ('DO131', 'A17'),
+    ('DO132', 'A17'), ('DO132', 'A03'),
+    ('DO133', 'A06'),
+    ('DO134', 'A01'), ('DO134', 'A06'),
+    ('DO135', 'A01'),
+    ('DO136', 'A04'), ('DO136', 'A14');
 
 
 -- =====================================================================
--- COMPATIBILIDADE (DOCENTE_OPORTUNIDADE)
+-- COMPATIBILIDADE (DOCENTE_DESAFIO_OPORTUNIDADE)
 -- Só docentes com expertise em alguma área exigida pela oportunidade.
 -- Sem nenhum docente (P6): DO03, DO11, DO27, DO41, DO54, DO68, DO82,
 -- DO92, DO103, DO113, DO115.
 -- =====================================================================
 
-INSERT INTO DOCENTE_OPORTUNIDADE (Matricula, Cod_oportunidade, Grau_aderencia, Justificativa) VALUES
+INSERT INTO DOCENTE_DESAFIO_OPORTUNIDADE (Matricula, Cod_desafio_oportunidade, Grau_aderencia, Justificativa) VALUES
     ('D015', 'DO01', 'ALTO',  'Inspeção de embalagens por visão computacional (P017)'),
     ('D009', 'DO01', 'MEDIO', 'Detecção de defeitos por imagem em linhas industriais'),
     ('D027', 'DO01', 'MEDIO', 'Simulação e otimização de processos produtivos'),
@@ -1756,13 +1770,13 @@ INSERT INTO DOCENTE_OPORTUNIDADE (Matricula, Cod_oportunidade, Grau_aderencia, J
 
 
 -- =====================================================================
--- INTERESSE (EMPRESA_OPORTUNIDADE)
+-- INTERESSE (EMPRESA_DESAFIO_OPORTUNIDADE)
 -- Data_interesse sempre >= Data_identificacao da oportunidade.
 -- Históricos (mesmo par, várias datas): 11000001000101/DO04,
 -- 11000005000105/DO19, 11000048000148/DO50.
 -- =====================================================================
 
-INSERT INTO EMPRESA_OPORTUNIDADE (CNPJ, Cod_oportunidade, Data_interesse, Nivel_interesse) VALUES
+INSERT INTO EMPRESA_DESAFIO_OPORTUNIDADE (CNPJ, Cod_desafio_oportunidade, Data_interesse, Nivel_interesse) VALUES
     ('11000001000101', 'DO01', '2025-04-02', 'MEDIO'),
     ('11000038000138', 'DO01', '2025-06-15', 'ALTO'),
     ('11000022000122', 'DO01', '2025-05-01', 'BAIXO'),
@@ -1921,81 +1935,82 @@ INSERT INTO EMPRESA_OPORTUNIDADE (CNPJ, Cod_oportunidade, Data_interesse, Nivel_
 
 
 -- =====================================================================
--- IMPLEMENTAÇÃO (EMPRESA_PROJETO_ACADEMICO)
--- Data_inicio sempre >= Data_inicio do projeto.
--- Reimplementação (mesmo par, duas datas): 11000001000101/P005 e
--- 11000014000114/P060.
+-- IMPLEMENTAÇÃO (IMPLEMENTA — ternário empresa/projeto/demanda)
+-- Data_inicio sempre >= Data_inicio do projeto e >= Data_identificacao da
+-- demanda. Demanda escolhida pelo tema do projeto, entre as que a empresa
+-- demonstrou interesse ou as dos setores em que atua.
+-- Uma implementação atendendo a 2 demandas (oportunidade + desafio, mesma
+-- Situacao): 11000001000101/P059, 11000002000102/P042, 11000040000140/P042.
+-- Reimplementação (mesmo par, duas datas): 11000001000101/P005.
+-- Empresas só do S04 (Têxtil, sem demandas) não têm implementação.
 -- =====================================================================
 
-INSERT INTO EMPRESA_PROJETO_ACADEMICO (CNPJ, Cod_projeto, Data_inicio, Situacao) VALUES
-    ('11000001000101', 'P005', '2021-07-01', 'CONCLUIDO'),
-    ('11000001000101', 'P005', '2024-01-15', 'EM_ANDAMENTO'),
-    ('11000022000122', 'P005', '2022-03-01', 'CONCLUIDO'),
-    ('11000001000101', 'P059', '2023-10-15', 'CONCLUIDO'),
-    ('11000002000102', 'P042', '2023-07-10', 'CONCLUIDO'),
-    ('11000040000140', 'P042', '2024-03-01', 'EM_ANDAMENTO'),
-    ('11000002000102', 'P046', '2022-02-15', 'CONCLUIDO'),
-    ('11000038000138', 'P017', '2022-04-01', 'CONCLUIDO'),
-    ('11000038000138', 'P103', '2020-11-01', 'CONCLUIDO'),
-    ('11000038000138', 'P130', '2026-01-10', 'PLANEJADO'),
-    ('11000004000104', 'P132', '2023-06-01', 'EM_ANDAMENTO'),
-    ('11000021000121', 'P132', '2023-05-15', 'CONCLUIDO'),
-    ('11000021000121', 'P024', '2024-04-01', 'EM_ANDAMENTO'),
-    ('11000021000121', 'P105', '2026-03-01', 'PLANEJADO'),
-    ('11000005000105', 'P074', '2022-02-01', 'CONCLUIDO'),
-    ('11000005000105', 'P081', '2021-01-10', 'CONCLUIDO'),
-    ('11000006000106', 'P073', '2021-05-01', 'CONCLUIDO'),
-    ('11000041000141', 'P086', '2024-11-15', 'EM_ANDAMENTO'),
-    ('11000041000141', 'P084', '2025-06-01', 'PLANEJADO'),
-    ('11000007000107', 'P012', '2024-02-01', 'CONCLUIDO'),
-    ('11000007000107', 'P080', '2023-09-01', 'EM_ANDAMENTO'),
-    ('11000043000143', 'P083', '2026-01-15', 'EM_ANDAMENTO'),
-    ('11000011000111', 'P092', '2026-03-01', 'PLANEJADO'),
-    ('11000042000142', 'P079', '2025-08-01', 'EM_ANDAMENTO'),
-    ('11000010000110', 'P044', '2020-11-15', 'CONCLUIDO'),
-    ('11000010000110', 'P004', '2021-02-01', 'CONCLUIDO'),
-    ('11000009000109', 'P106', '2022-11-15', 'EM_ANDAMENTO'),
-    ('11000044000144', 'P107', '2023-11-15', 'CONCLUIDO'),
-    ('11000044000144', 'P114', '2021-04-01', 'CANCELADO'),
-    ('11000045000145', 'P071', '2026-01-20', 'EM_ANDAMENTO'),
-    ('11000013000113', 'P032', '2019-10-15', 'CONCLUIDO'),
-    ('11000013000113', 'P076', '2019-11-15', 'CONCLUIDO'),
-    ('11000014000114', 'P050', '2021-02-01', 'CONCLUIDO'),
-    ('11000014000114', 'P060', '2021-05-10', 'CONCLUIDO'),
-    ('11000014000114', 'P060', '2025-02-01', 'EM_ANDAMENTO'),
-    ('11000046000146', 'P050', '2022-03-01', 'CANCELADO'),
-    ('11000016000116', 'P047', '2019-09-01', 'CONCLUIDO'),
-    ('11000016000116', 'P027', '2025-01-15', 'CONCLUIDO'),
-    ('11000048000148', 'P015', '2023-10-01', 'EM_ANDAMENTO'),
-    ('11000017000117', 'P062', '2026-06-01', 'PLANEJADO'),
-    ('11000019000119', 'P034', '2025-09-01', 'EM_ANDAMENTO'),
-    ('11000018000118', 'P018', '2025-10-01', 'PLANEJADO'),
-    ('11000020000120', 'P019', '2022-09-01', 'CONCLUIDO'),
-    ('11000020000120', 'P101', '2024-09-15', 'EM_ANDAMENTO'),
-    ('11000049000149', 'P053', '2024-01-10', 'CONCLUIDO'),
-    ('11000049000149', 'P149', '2025-01-20', 'EM_ANDAMENTO'),
-    ('11000022000122', 'P120', '2023-04-01', 'CONCLUIDO'),
-    ('11000022000122', 'P045', '2021-07-01', 'CONCLUIDO'),
-    ('11000022000122', 'P146', '2025-08-01', 'EM_ANDAMENTO'),
-    ('11000023000123', 'P038', '2025-07-01', 'EM_ANDAMENTO'),
-    ('11000024000124', 'P065', '2025-03-01', 'EM_ANDAMENTO'),
-    ('11000027000127', 'P052', '2023-02-01', 'CONCLUIDO'),
-    ('11000026000126', 'P094', '2024-01-10', 'CONCLUIDO'),
-    ('11000034000134', 'P115', '2026-05-01', 'PLANEJADO'),
-    ('11000028000128', 'P009', '2024-08-01', 'EM_ANDAMENTO'),
-    ('11000029000129', 'P016', '2025-06-01', 'EM_ANDAMENTO'),
-    ('11000030000130', 'P037', '2023-08-01', 'CONCLUIDO'),
-    ('11000031000131', 'P008', '2022-06-01', 'CONCLUIDO'),
-    ('11000031000131', 'P040', '2026-03-01', 'EM_ANDAMENTO'),
-    ('11000033000133', 'P125', '2022-09-01', 'CONCLUIDO'),
-    ('11000037000137', 'P122', '2021-03-01', 'CONCLUIDO'),
-    ('11000035000135', 'P133', '2020-12-01', 'CONCLUIDO'),
-    ('11000036000136', 'P145', '2025-02-01', 'EM_ANDAMENTO'),
-    ('11000003000103', 'P126', '2024-02-01', 'CONCLUIDO'),
-    ('11000008000108', 'P124', '2025-01-10', 'EM_ANDAMENTO'),
-    ('11000039000139', 'P057', '2025-10-01', 'EM_ANDAMENTO'),
-    ('11000053000153', 'P082', '2022-08-01', 'CONCLUIDO'),
-    ('11000012000112', 'P088', '2026-05-01', 'PLANEJADO');
+INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao) VALUES
+    ('11000001000101', 'P005', 'DO121', '2021-07-01', 'CONCLUIDO'),
+    ('11000001000101', 'P005', 'DO121', '2024-01-15', 'EM_ANDAMENTO'),
+    ('11000022000122', 'P005', 'DO121', '2022-03-01', 'CONCLUIDO'),
+    ('11000001000101', 'P059', 'DO06', '2023-10-15', 'CONCLUIDO'),
+    ('11000001000101', 'P059', 'DO15', '2023-10-15', 'CONCLUIDO'),
+    ('11000002000102', 'P042', 'DO04', '2023-07-10', 'CONCLUIDO'),
+    ('11000002000102', 'P042', 'DO123', '2023-07-10', 'CONCLUIDO'),
+    ('11000040000140', 'P042', 'DO04', '2024-03-01', 'EM_ANDAMENTO'),
+    ('11000040000140', 'P042', 'DO123', '2024-03-01', 'EM_ANDAMENTO'),
+    ('11000002000102', 'P046', 'DO123', '2022-02-15', 'CONCLUIDO'),
+    ('11000038000138', 'P017', 'DO15', '2022-04-01', 'CONCLUIDO'),
+    ('11000038000138', 'P103', 'DO124', '2020-11-01', 'CONCLUIDO'),
+    ('11000038000138', 'P130', 'DO111', '2026-01-10', 'PLANEJADO'),
+    ('11000004000104', 'P132', 'DO04', '2023-06-01', 'EM_ANDAMENTO'),
+    ('11000021000121', 'P132', 'DO04', '2023-05-15', 'CONCLUIDO'),
+    ('11000021000121', 'P024', 'DO61', '2024-04-01', 'EM_ANDAMENTO'),
+    ('11000021000121', 'P105', 'DO65', '2026-03-01', 'PLANEJADO'),
+    ('11000005000105', 'P074', 'DO125', '2022-02-01', 'CONCLUIDO'),
+    ('11000005000105', 'P081', 'DO125', '2021-01-10', 'CONCLUIDO'),
+    ('11000006000106', 'P073', 'DO126', '2021-05-01', 'CONCLUIDO'),
+    ('11000041000141', 'P086', 'DO23', '2024-11-15', 'EM_ANDAMENTO'),
+    ('11000041000141', 'P084', 'DO20', '2025-06-01', 'PLANEJADO'),
+    ('11000007000107', 'P012', 'DO133', '2024-02-01', 'CONCLUIDO'),
+    ('11000007000107', 'P080', 'DO22', '2023-09-01', 'EM_ANDAMENTO'),
+    ('11000043000143', 'P083', 'DO30', '2026-01-15', 'EM_ANDAMENTO'),
+    ('11000011000111', 'P092', 'DO36', '2026-03-01', 'PLANEJADO'),
+    ('11000042000142', 'P079', 'DO21', '2025-08-01', 'EM_ANDAMENTO'),
+    ('11000010000110', 'P044', 'DO127', '2020-11-15', 'CONCLUIDO'),
+    ('11000010000110', 'P004', 'DO128', '2021-02-01', 'CONCLUIDO'),
+    ('11000009000109', 'P106', 'DO35', '2022-11-15', 'EM_ANDAMENTO'),
+    ('11000044000144', 'P107', 'DO39', '2023-11-15', 'CONCLUIDO'),
+    ('11000044000144', 'P114', 'DO129', '2021-04-01', 'CANCELADO'),
+    ('11000045000145', 'P071', 'DO43', '2026-01-20', 'EM_ANDAMENTO'),
+    ('11000016000116', 'P047', 'DO130', '2019-09-01', 'CONCLUIDO'),
+    ('11000016000116', 'P027', 'DO60', '2025-01-15', 'CONCLUIDO'),
+    ('11000048000148', 'P015', 'DO135', '2023-10-01', 'EM_ANDAMENTO'),
+    ('11000017000117', 'P062', 'DO58', '2026-06-01', 'PLANEJADO'),
+    ('11000019000119', 'P034', 'DO51', '2025-09-01', 'EM_ANDAMENTO'),
+    ('11000018000118', 'P018', 'DO56', '2025-10-01', 'PLANEJADO'),
+    ('11000020000120', 'P019', 'DO134', '2022-09-01', 'CONCLUIDO'),
+    ('11000020000120', 'P101', 'DO72', '2024-09-15', 'EM_ANDAMENTO'),
+    ('11000049000149', 'P053', 'DO71', '2024-01-10', 'CONCLUIDO'),
+    ('11000049000149', 'P149', 'DO64', '2025-01-20', 'EM_ANDAMENTO'),
+    ('11000022000122', 'P120', 'DO69', '2023-04-01', 'CONCLUIDO'),
+    ('11000022000122', 'P045', 'DO122', '2021-07-01', 'CONCLUIDO'),
+    ('11000022000122', 'P146', 'DO12', '2025-08-01', 'EM_ANDAMENTO'),
+    ('11000023000123', 'P038', 'DO62', '2025-07-01', 'EM_ANDAMENTO'),
+    ('11000024000124', 'P065', 'DO77', '2025-03-01', 'EM_ANDAMENTO'),
+    ('11000027000127', 'P052', 'DO84', '2023-02-01', 'CONCLUIDO'),
+    ('11000026000126', 'P094', 'DO78', '2024-01-10', 'CONCLUIDO'),
+    ('11000034000134', 'P115', 'DO76', '2026-05-01', 'PLANEJADO'),
+    ('11000028000128', 'P009', 'DO98', '2024-08-01', 'EM_ANDAMENTO'),
+    ('11000029000129', 'P016', 'DO107', '2025-06-01', 'EM_ANDAMENTO'),
+    ('11000030000130', 'P037', 'DO104', '2023-08-01', 'CONCLUIDO'),
+    ('11000031000131', 'P008', 'DO104', '2022-06-01', 'CONCLUIDO'),
+    ('11000031000131', 'P040', 'DO105', '2026-03-01', 'EM_ANDAMENTO'),
+    ('11000033000133', 'P125', 'DO109', '2022-09-01', 'CONCLUIDO'),
+    ('11000037000137', 'P122', 'DO131', '2021-03-01', 'CONCLUIDO'),
+    ('11000035000135', 'P133', 'DO132', '2020-12-01', 'CONCLUIDO'),
+    ('11000036000136', 'P145', 'DO118', '2025-02-01', 'EM_ANDAMENTO'),
+    ('11000003000103', 'P126', 'DO08', '2024-02-01', 'CONCLUIDO'),
+    ('11000008000108', 'P124', 'DO67', '2025-01-10', 'EM_ANDAMENTO'),
+    ('11000039000139', 'P057', 'DO07', '2025-10-01', 'EM_ANDAMENTO'),
+    ('11000053000153', 'P082', 'DO136', '2022-08-01', 'CONCLUIDO'),
+    ('11000012000112', 'P088', 'DO37', '2026-05-01', 'PLANEJADO');
 
 
 COMMIT;
