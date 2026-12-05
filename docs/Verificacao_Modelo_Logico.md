@@ -196,3 +196,28 @@ O modelo não diz quais projetos são "semelhantes" a uma demanda. A resposta sa
 - RN12 passa a **OK**: os rótulos ambíguos de ATUA foram removidos.
 - P6 agora é um anti‑join direto: `OPORTUNIDADE` sem linha em `DOCENTE_OPORTUNIDADE`.
 - P5 continua **parcial** e P7 continua **aproximada**, pela decisão D‑5.
+
+---
+
+## 9. Revisão do DER (dez/2026)
+
+O DER foi revisto (commits `7848bd1` e `7a0535b`) e o modelo lógico foi regenerado em [`Modelo_Logico_Modelo_Relacional.md`](Modelo_Logico_Modelo_Relacional.md) (o `.docx` é gerado a partir dele). As seções 1 a 8 ficam como histórico; esta seção registra o que mudou. Cada decisão foi aprovada pela equipe.
+
+| Achado | Mudança no DER | Decisão | Modelo lógico | DDL (`sql/ddl.sql`) |
+|---|---|---|---|---|
+| E‑2 / D‑3 | Especialização `t,d` removida; atributo `Tipo` em DESAFIO_OPORTUNIDADE | Opção (a) do E‑2: discriminador | Tabelas 19 (DESAFIO) e 20 (OPORTUNIDADE) removidas; `Tipo` NOT NULL, domínio {DESAFIO, OPORTUNIDADE}; agora são 18 tabelas | Coluna `Tipo` + `ck_DESAFIO_OPORTUNIDADE_Tipo`; tabelas e triggers `trg_DESAFIO_*`/`trg_OPORTUNIDADE_*` removidos |
+| D‑4 | INTERESSE e COMPATIBILIDADE ligam a DESAFIO_OPORTUNIDADE | Revertida a decisão da seção 8: aceitam **qualquer** Tipo, sem restrição adicional | `EMPRESA_OPORTUNIDADE` → **`EMPRESA_DESAFIO_OPORTUNIDADE`**; `DOCENTE_OPORTUNIDADE` → **`DOCENTE_DESAFIO_OPORTUNIDADE`**; coluna **`Cod_desafio_oportunidade FK → DESAFIO_OPORTUNIDADE(Cod_desafio_oportunidade)`** | Tabelas e restrições renomeadas |
+| D‑5 | IMPLEMENTA virou ternário (EMPRESA, PROJETO_ACADEMICO, DESAFIO_OPORTUNIDADE, todos 0,n), desenhado como entidade associativa | Tabela **`IMPLEMENTA`** com PK de 4 colunas (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio): uma implementação pode atender a várias demandas, uma linha por demanda | Tabela 10 `IMPLEMENTA`; nova restrição: linhas com o mesmo (CNPJ, Cod_projeto, Data_inicio) têm a mesma `Situacao` | `IMPLEMENTA` substitui `EMPRESA_PROJETO_ACADEMICO`; trigger `trg_IMPLEMENTA_bi` impõe a regra da Situacao no INSERT (no UPDATE fica com a aplicação, pois um trigger não altera outras linhas da própria tabela, erro 1442) |
+| R‑3 | — | Mantido | `Data_inicio` (IMPLEMENTA) e `Data_interesse` (INTERESSE) continuam na PK | — |
+| Notação | 3 arestas sem origem/destino no `.drawio` (INTERESSE→DESAFIO_OPORTUNIDADE, IMPLEMENTA→Data_inicio, Cidade→EMPRESA) | Conectadas aos elementos, sem mudar o layout | — | — |
+
+### Efeito nas seções 2 e 3
+- **RN13, RN14a e RN15:** compatibilidade e interesse valem para desafios e oportunidades. A distinção, quando importar, é feita por `Tipo`.
+- **RN14b** passa a **OK**: IMPLEMENTA liga a empresa ao projeto **e** à demanda que ele atende.
+- **P5** passa a **OK**: "empresas com interesse em determinada solução" sai de `IMPLEMENTA` (empresa → projeto/solução → demanda), junto com `EMPRESA_DESAFIO_OPORTUNIDADE`.
+- **P6:** anti‑join de `DESAFIO_OPORTUNIDADE` (com `Tipo = 'OPORTUNIDADE'`, se a pergunta for só sobre oportunidades) com `DOCENTE_DESAFIO_OPORTUNIDADE`.
+- **P7** melhora, mas continua parcial. Há um caminho direto para os projetos que já atenderam a mesma demanda (ou demandas que exigem as mesmas áreas, via `DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO`). Para uma demanda nova, sem implementações, a semelhança continua por aproximação (seção 8).
+
+### Efeito nos scripts
+- `sql/teste_ddl.sql`: saíram os casos de especialização (FK para OPORTUNIDADE e triggers de disjunção). Entraram casos de `Tipo` (CHECK e NOT NULL), FK de demanda em IMPLEMENTA, a regra da Situacao (`trg_IMPLEMENTA_bi`) e o RESTRICT ao apagar DESAFIO_OPORTUNIDADE.
+- `sql/povoamento.sql`: `Tipo` preenchido conforme as antigas listas de subclasse. Cada implementação foi ligada à demanda de tema mais próximo do projeto, entre as que a empresa demonstrou interesse ou as dos setores em que atua. Foram criadas as demandas DO121–DO136 (2019–2023) para implementações que não tinham demanda correspondente identificada antes do início. Saíram as 6 implementações de empresas só do S04, que de propósito não tem demandas (caso‑limite P3). Três implementações atendem a 2 demandas cada.
