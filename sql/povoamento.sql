@@ -53,6 +53,15 @@
 --    * Termos repetidos entre projetos e demandas: "embalagens", "previsão",
 --      "inspeção", "corrosão", "eólica", "rastreabilidade", "efluentes",
 --      "manutenção preditiva", "fotovoltaica".
+-- C2 Docentes com expertise em >= 3 áreas e projetos em >= 2 delas
+--    (projeto -> área: IMPLEMENTA -> DESAFIO_OPORTUNIDADE -> EXIGE;
+--     participação: coordena ou orienta)
+--    * Entram: D009 (3 áreas, as 3 com projeto), D010 (4 áreas, as 4 com
+--      projeto), D030 (3 áreas, exatamente 2 com projeto), D038 (só por
+--      coordenação, P073), D056 (só por orientação).
+--    * Ficam de fora: D013 (3 áreas, só 1 com projeto), D031 (3 áreas,
+--      projetos sem implementação), D075 (3 áreas, sem projetos),
+--      D022 (3 expertises, mas só 2 áreas).
 -- Outros
 --    * D018 não tem expertise; E05 e E28 não são dominadas por ninguém.
 --    * DEA tem um único docente (D080).
@@ -369,11 +378,11 @@ INSERT INTO DOCENTE_EXPERTISE (Matricula, Cod_expertise) VALUES
     ('D006', 'E27'),
     ('D007', 'E35'), ('D007', 'E36'),
     ('D008', 'E13'), ('D008', 'E12'),
-    ('D009', 'E06'), ('D009', 'E01'), ('D009', 'E02'),
-    ('D010', 'E14'), ('D010', 'E01'),
+    ('D009', 'E06'), ('D009', 'E01'), ('D009', 'E02'), ('D009', 'E15'),
+    ('D010', 'E14'), ('D010', 'E01'), ('D010', 'E29'), ('D010', 'E37'),
     ('D011', 'E27'), ('D011', 'E36'),
     ('D012', 'E10'), ('D012', 'E06'),
-    ('D013', 'E04'), ('D013', 'E16'),
+    ('D013', 'E04'), ('D013', 'E16'), ('D013', 'E36'),
     ('D014', 'E35'), ('D014', 'E16'),
     ('D015', 'E02'), ('D015', 'E06'), ('D015', 'E07'),
     ('D016', 'E12'), ('D016', 'E27'), ('D016', 'E13'),
@@ -389,15 +398,15 @@ INSERT INTO DOCENTE_EXPERTISE (Matricula, Cod_expertise) VALUES
     ('D027', 'E03'), ('D027', 'E08'),
     ('D028', 'E29'), ('D028', 'E30'),
     ('D029', 'E32'), ('D029', 'E31'),
-    ('D030', 'E03'), ('D030', 'E09'), ('D030', 'E32'),
-    ('D031', 'E29'), ('D031', 'E14'),
+    ('D030', 'E03'), ('D030', 'E09'), ('D030', 'E32'), ('D030', 'E30'),
+    ('D031', 'E29'), ('D031', 'E14'), ('D031', 'E31'),
     ('D032', 'E31'),
     ('D033', 'E08'), ('D033', 'E30'),
     ('D034', 'E09'), ('D034', 'E32'),
     ('D035', 'E30'),
     ('D036', 'E03'), ('D036', 'E31'),
     ('D037', 'E29'), ('D037', 'E12'),
-    ('D038', 'E17'), ('D038', 'E20'),
+    ('D038', 'E17'), ('D038', 'E20'), ('D038', 'E14'),
     ('D039', 'E18'), ('D039', 'E19'),
     ('D040', 'E20'), ('D040', 'E21'),
     ('D041', 'E21'), ('D041', 'E17'),
@@ -415,7 +424,7 @@ INSERT INTO DOCENTE_EXPERTISE (Matricula, Cod_expertise) VALUES
     ('D053', 'E13'), ('D053', 'E12'),
     ('D054', 'E22'), ('D054', 'E24'),
     ('D055', 'E23'),
-    ('D056', 'E24'), ('D056', 'E07'),
+    ('D056', 'E24'), ('D056', 'E07'), ('D056', 'E32'),
     ('D057', 'E11'), ('D057', 'E10'),
     ('D058', 'E22'), ('D058', 'E24'),
     ('D059', 'E07'), ('D059', 'E31'),
@@ -434,7 +443,7 @@ INSERT INTO DOCENTE_EXPERTISE (Matricula, Cod_expertise) VALUES
     ('D072', 'E40'), ('D072', 'E39'),
     ('D073', 'E25'), ('D073', 'E37'),
     ('D074', 'E22'), ('D074', 'E39'),
-    ('D075', 'E26'),
+    ('D075', 'E26'), ('D075', 'E40'), ('D075', 'E37'),
     ('D076', 'E19'), ('D076', 'E39'),
     ('D077', 'E37'), ('D077', 'E25'),
     ('D078', 'E40'), ('D078', 'E08'),
