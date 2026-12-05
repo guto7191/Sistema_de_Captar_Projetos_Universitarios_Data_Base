@@ -105,13 +105,10 @@ INSERT INTO EMPRESA_SETOR_INDUSTRIAL (CNPJ, Cod_setor) VALUES
 
 -- DO01 e DO03 são oportunidades; DO02 é desafio.
 INSERT INTO DESAFIO_OPORTUNIDADE
-    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao) VALUES
-    ('DO01', 'S01', 'Reduzir perdas na linha de produção', '2025-03-10', 'ALTA',  'ABERTO'),
-    ('DO02', 'S01', 'Contaminação cruzada no envase',      '2025-06-02', 'MEDIA', 'EM_ANALISE'),
-    ('DO03', 'S02', 'Previsão de demanda de energia',      '2025-07-20', 'BAIXA', 'ABERTO');
-
-INSERT INTO OPORTUNIDADE (Cod_desafio_oportunidade) VALUES ('DO01'), ('DO03');
-INSERT INTO DESAFIO      (Cod_desafio_oportunidade) VALUES ('DO02');
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo) VALUES
+    ('DO01', 'S01', 'Reduzir perdas na linha de produção', '2025-03-10', 'ALTA',  'ABERTO',     'OPORTUNIDADE'),
+    ('DO02', 'S01', 'Contaminação cruzada no envase',      '2025-06-02', 'MEDIA', 'EM_ANALISE', 'DESAFIO'),
+    ('DO03', 'S02', 'Previsão de demanda de energia',      '2025-07-20', 'BAIXA', 'ABERTO',     'OPORTUNIDADE');
 
 INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Cod_area) VALUES
     ('DO01', 'A01'),
@@ -121,17 +118,18 @@ INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Co
     ('DO03', 'A01');
 
 -- Compatibilidade só com DO01 (DO03 fica sem docentes compatíveis: pergunta P6).
-INSERT INTO DOCENTE_OPORTUNIDADE (Matricula, Cod_oportunidade, Grau_aderencia, Justificativa) VALUES
+INSERT INTO DOCENTE_DESAFIO_OPORTUNIDADE (Matricula, Cod_desafio_oportunidade, Grau_aderencia, Justificativa) VALUES
     ('D001', 'DO01', 'ALTO',  'Experiência em detecção de defeitos (projeto P001)'),
     ('D003', 'DO01', 'MEDIO', 'Experiência em otimização de processos produtivos');
 
 -- Histórico de interesse: duas datas para o mesmo par empresa/oportunidade.
-INSERT INTO EMPRESA_OPORTUNIDADE (CNPJ, Cod_oportunidade, Data_interesse, Nivel_interesse) VALUES
+INSERT INTO EMPRESA_DESAFIO_OPORTUNIDADE (CNPJ, Cod_desafio_oportunidade, Data_interesse, Nivel_interesse) VALUES
     ('12345678000190', 'DO01', '2025-05-10', 'MEDIO'),
     ('12345678000190', 'DO01', '2025-08-20', 'ALTO');
 
-INSERT INTO EMPRESA_PROJETO_ACADEMICO (CNPJ, Cod_projeto, Data_inicio, Situacao) VALUES
-    ('12345678000190', 'P001', '2025-09-01', 'EM_ANDAMENTO');
+-- Implementação de P001 pela empresa, atendendo à oportunidade DO01.
+INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao) VALUES
+    ('12345678000190', 'P001', 'DO01', '2025-09-01', 'EM_ANDAMENTO');
 
 
 -- =====================================================================
@@ -146,16 +144,12 @@ VALUES ('D900', 'XXX', 'Teste FK', 'fk@univ.br', 'Currículo');
 
 -- ESPERADO: ERRO 1452 (FK: setor 'S99' não existe)
 INSERT INTO DESAFIO_OPORTUNIDADE
-    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao)
-VALUES ('DO90', 'S99', 'Setor inexistente', '2025-01-01', 'ALTA', 'ABERTO');
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo)
+VALUES ('DO90', 'S99', 'Setor inexistente', '2025-01-01', 'ALTA', 'ABERTO', 'DESAFIO');
 
--- ESPERADO: ERRO 1452 (COMPATIBILIDADE com DO02, que é DESAFIO e não OPORTUNIDADE)
-INSERT INTO DOCENTE_OPORTUNIDADE (Matricula, Cod_oportunidade, Grau_aderencia, Justificativa)
-VALUES ('D002', 'DO02', 'ALTO', 'Aponta para um desafio');
-
--- ESPERADO: ERRO 1452 (INTERESSE em DO02, que é DESAFIO e não OPORTUNIDADE)
-INSERT INTO EMPRESA_OPORTUNIDADE (CNPJ, Cod_oportunidade, Data_interesse, Nivel_interesse)
-VALUES ('12345678000190', 'DO02', '2025-09-01', 'ALTO');
+-- ESPERADO: ERRO 1452 (IMPLEMENTA com demanda 'XX99', que não existe)
+INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao)
+VALUES ('12345678000190', 'P002', 'XX99', '2025-10-01', 'PLANEJADO');
 
 -- ---------- NOT NULL ----------
 
@@ -165,6 +159,11 @@ INSERT INTO DEPARTAMENTO (Cod_departamento, Nome) VALUES ('DXX', NULL);
 -- ESPERADO: ERRO 1048 (Cod_departamento do docente não pode ser NULL — VINCULA)
 INSERT INTO DOCENTE (Matricula, Cod_departamento, Nome, Email, Curriculo_resumido)
 VALUES ('D901', NULL, 'Sem departamento', 'semdep@univ.br', 'Currículo');
+
+-- ESPERADO: ERRO 1048 (Tipo do desafio/oportunidade não pode ser NULL)
+INSERT INTO DESAFIO_OPORTUNIDADE
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo)
+VALUES ('DO93', 'S01', 'Sem tipo', '2025-01-01', 'ALTA', 'ABERTO', NULL);
 
 -- ---------- UNIQUE ----------
 
@@ -196,36 +195,37 @@ VALUES ('P901', 'D001', 'Situação inválida', 'Desc', 'Obj',
 
 -- ESPERADO: ERRO 3819 (Prioridade fora do domínio)
 INSERT INTO DESAFIO_OPORTUNIDADE
-    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao)
-VALUES ('DO91', 'S01', 'Prioridade inválida', '2025-01-01', 'URGENTE', 'ABERTO');
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo)
+VALUES ('DO91', 'S01', 'Prioridade inválida', '2025-01-01', 'URGENTE', 'ABERTO', 'DESAFIO');
 
 -- ESPERADO: ERRO 3819 (Situacao de desafio/oportunidade fora do domínio)
 INSERT INTO DESAFIO_OPORTUNIDADE
-    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao)
-VALUES ('DO92', 'S01', 'Situação inválida', '2025-01-01', 'ALTA', 'FECHADO');
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo)
+VALUES ('DO92', 'S01', 'Situação inválida', '2025-01-01', 'ALTA', 'FECHADO', 'DESAFIO');
+
+-- ESPERADO: ERRO 3819 (Tipo fora do domínio)
+INSERT INTO DESAFIO_OPORTUNIDADE
+    (Cod_desafio_oportunidade, Cod_setor, Descricao, Data_identificacao, Prioridade, Situacao, Tipo)
+VALUES ('DO94', 'S01', 'Tipo inválido', '2025-01-01', 'ALTA', 'ABERTO', 'PROBLEMA');
 
 -- ESPERADO: ERRO 3819 (Situacao da implementação fora do domínio)
-INSERT INTO EMPRESA_PROJETO_ACADEMICO (CNPJ, Cod_projeto, Data_inicio, Situacao)
-VALUES ('98765432000110', 'P003', '2026-02-01', 'NEGOCIANDO');
+INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao)
+VALUES ('98765432000110', 'P003', 'DO03', '2026-02-01', 'NEGOCIANDO');
 
 -- ESPERADO: ERRO 3819 (Grau_aderencia fora do domínio)
-INSERT INTO DOCENTE_OPORTUNIDADE (Matricula, Cod_oportunidade, Grau_aderencia, Justificativa)
+INSERT INTO DOCENTE_DESAFIO_OPORTUNIDADE (Matricula, Cod_desafio_oportunidade, Grau_aderencia, Justificativa)
 VALUES ('D002', 'DO01', 'TOTAL', 'Grau inválido');
 
 -- ESPERADO: ERRO 3819 (Nivel_interesse fora do domínio)
-INSERT INTO EMPRESA_OPORTUNIDADE (CNPJ, Cod_oportunidade, Data_interesse, Nivel_interesse)
+INSERT INTO EMPRESA_DESAFIO_OPORTUNIDADE (CNPJ, Cod_desafio_oportunidade, Data_interesse, Nivel_interesse)
 VALUES ('98765432000110', 'DO03', '2025-09-01', 'NENHUM');
 
--- ---------- Trigger: especialização disjunta ----------
+-- ---------- Trigger: situação da implementação ----------
 
--- ESPERADO: ERRO 1644 / SQLSTATE 45000 (DO01 já é OPORTUNIDADE)
-INSERT INTO DESAFIO (Cod_desafio_oportunidade) VALUES ('DO01');
-
--- ESPERADO: ERRO 1644 / SQLSTATE 45000 (DO02 já é DESAFIO)
-INSERT INTO OPORTUNIDADE (Cod_desafio_oportunidade) VALUES ('DO02');
-
--- ESPERADO: ERRO 1644 / SQLSTATE 45000 (UPDATE levaria DESAFIO para código de OPORTUNIDADE)
-UPDATE DESAFIO SET Cod_desafio_oportunidade = 'DO03' WHERE Cod_desafio_oportunidade = 'DO02';
+-- ESPERADO: ERRO 1644 / SQLSTATE 45000 (mesma implementação de P001 já está
+-- EM_ANDAMENTO; a nova linha, para DO02, viria com outra Situacao)
+INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao)
+VALUES ('12345678000190', 'P001', 'DO02', '2025-09-01', 'CONCLUIDO');
 
 -- ---------- Trigger: coordenador não pode ser orientador ----------
 
@@ -244,8 +244,8 @@ UPDATE PROJETO_ACADEMICO SET Matricula_coordenador = 'D002' WHERE Cod_projeto = 
 -- ESPERADO: ERRO 1451 (departamento DCC tem docentes)
 DELETE FROM DEPARTAMENTO WHERE Cod_departamento = 'DCC';
 
--- ESPERADO: ERRO 1451 (oportunidade DO01 tem compatibilidades e interesses)
-DELETE FROM OPORTUNIDADE WHERE Cod_desafio_oportunidade = 'DO01';
+-- ESPERADO: ERRO 1451 (DO01 tem compatibilidades, interesses e implementação)
+DELETE FROM DESAFIO_OPORTUNIDADE WHERE Cod_desafio_oportunidade = 'DO01';
 
 
 -- =====================================================================
@@ -261,17 +261,15 @@ UNION ALL SELECT 'SETOR_INDUSTRIAL', 2, COUNT(*) FROM SETOR_INDUSTRIAL
 UNION ALL SELECT 'EMPRESA', 2, COUNT(*) FROM EMPRESA
 UNION ALL SELECT 'DESAFIO_OPORTUNIDADE', 3, COUNT(*) FROM DESAFIO_OPORTUNIDADE
 UNION ALL SELECT 'DOCENTE_PROJETO_ACADEMICO', 2, COUNT(*) FROM DOCENTE_PROJETO_ACADEMICO
-UNION ALL SELECT 'EMPRESA_PROJETO_ACADEMICO', 1, COUNT(*) FROM EMPRESA_PROJETO_ACADEMICO
-UNION ALL SELECT 'EMPRESA_OPORTUNIDADE', 2, COUNT(*) FROM EMPRESA_OPORTUNIDADE
+UNION ALL SELECT 'IMPLEMENTA', 1, COUNT(*) FROM IMPLEMENTA
+UNION ALL SELECT 'EMPRESA_DESAFIO_OPORTUNIDADE', 2, COUNT(*) FROM EMPRESA_DESAFIO_OPORTUNIDADE
 UNION ALL SELECT 'EMPRESA_SETOR_INDUSTRIAL', 2, COUNT(*) FROM EMPRESA_SETOR_INDUSTRIAL
 UNION ALL SELECT 'DOCENTE_EXPERTISE', 4, COUNT(*) FROM DOCENTE_EXPERTISE
 UNION ALL SELECT 'DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO', 5, COUNT(*) FROM DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO
-UNION ALL SELECT 'DOCENTE_OPORTUNIDADE', 2, COUNT(*) FROM DOCENTE_OPORTUNIDADE
+UNION ALL SELECT 'DOCENTE_DESAFIO_OPORTUNIDADE', 2, COUNT(*) FROM DOCENTE_DESAFIO_OPORTUNIDADE
 UNION ALL SELECT 'EMPRESA_TELEFONE', 3, COUNT(*) FROM EMPRESA_TELEFONE
 UNION ALL SELECT 'EXPERTISE_PALAVRA_CHAVE', 4, COUNT(*) FROM EXPERTISE_PALAVRA_CHAVE
-UNION ALL SELECT 'SETOR_INDUSTRIAL_AREA_ATUACAO', 3, COUNT(*) FROM SETOR_INDUSTRIAL_AREA_ATUACAO
-UNION ALL SELECT 'DESAFIO', 1, COUNT(*) FROM DESAFIO
-UNION ALL SELECT 'OPORTUNIDADE', 2, COUNT(*) FROM OPORTUNIDADE;
+UNION ALL SELECT 'SETOR_INDUSTRIAL_AREA_ATUACAO', 3, COUNT(*) FROM SETOR_INDUSTRIAL_AREA_ATUACAO;
 
 -- Coordenador do P001 continua D001 (o UPDATE inválido não foi aplicado).
 SELECT Cod_projeto, Matricula_coordenador FROM PROJETO_ACADEMICO WHERE Cod_projeto = 'P001';

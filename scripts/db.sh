@@ -89,7 +89,7 @@ cmd_ddl() {
     local tabelas triggers
     tabelas="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '$BANCO';")"
     triggers="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = '$BANCO';")"
-    ok "DDL aplicado: $tabelas tabelas (esperado 20), $triggers triggers (esperado 7)."
+    ok "DDL aplicado: $tabelas tabelas (esperado 18), $triggers triggers (esperado 4)."
 }
 
 cmd_test() {
@@ -119,8 +119,10 @@ cmd_seed() {
         SELECT (SELECT COUNT(*) FROM DOCENTE)              AS Docentes,
                (SELECT COUNT(*) FROM PROJETO_ACADEMICO)    AS Projetos,
                (SELECT COUNT(*) FROM EMPRESA)              AS Empresas,
-               (SELECT COUNT(*) FROM OPORTUNIDADE)         AS Oportunidades,
-               (SELECT COUNT(*) FROM DESAFIO)              AS Desafios;"
+               (SELECT COUNT(*) FROM DESAFIO_OPORTUNIDADE
+                 WHERE Tipo = 'OPORTUNIDADE')              AS Oportunidades,
+               (SELECT COUNT(*) FROM DESAFIO_OPORTUNIDADE
+                 WHERE Tipo = 'DESAFIO')                   AS Desafios;"
     ok "Povoamento aplicado."
 }
 

@@ -2,7 +2,7 @@
 -- Sistema de Captação e Prospecção de Projetos Universitários
 -- DDL (MySQL >= 8.0.16)
 --
--- Origem: docs/Modelo Lógico - Modelo Relacional.docx (tabelas 1 a 20)
+-- Origem: docs/Modelo_Logico_Modelo_Relacional.md (tabelas 1 a 18)
 --         + restrições R-2 de docs/Verificacao_Modelo_Logico.md
 --
 -- Execução:
@@ -130,9 +130,11 @@ CREATE TABLE EMPRESA (
     CONSTRAINT uq_EMPRESA_Email UNIQUE (Email)
 ) ENGINE = InnoDB;
 
--- 8. DESAFIO_OPORTUNIDADE (superclasse da especialização)
+-- 8. DESAFIO_OPORTUNIDADE
 --    Cod_setor: relacionamento APRESENTA (todo desafio/oportunidade
 --    pertence a exatamente 1 setor, por isso NOT NULL).
+--    Tipo: discriminador (cada registro é exatamente um DESAFIO ou uma
+--    OPORTUNIDADE).
 CREATE TABLE DESAFIO_OPORTUNIDADE (
     Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
     Cod_setor                VARCHAR(20) NOT NULL,
@@ -140,6 +142,7 @@ CREATE TABLE DESAFIO_OPORTUNIDADE (
     Data_identificacao       DATE        NOT NULL,
     Prioridade               VARCHAR(10) NOT NULL,
     Situacao                 VARCHAR(20) NOT NULL,
+    Tipo                     VARCHAR(12) NOT NULL,
     CONSTRAINT pk_DESAFIO_OPORTUNIDADE PRIMARY KEY (Cod_desafio_oportunidade),
     CONSTRAINT fk_DESAFIO_OPORTUNIDADE_SETOR_INDUSTRIAL
         FOREIGN KEY (Cod_setor)
@@ -148,39 +151,15 @@ CREATE TABLE DESAFIO_OPORTUNIDADE (
     CONSTRAINT ck_DESAFIO_OPORTUNIDADE_Prioridade
         CHECK (Prioridade IN ('BAIXA', 'MEDIA', 'ALTA')),
     CONSTRAINT ck_DESAFIO_OPORTUNIDADE_Situacao
-        CHECK (Situacao IN ('ABERTO', 'EM_ANALISE', 'ATENDIDO', 'ARQUIVADO'))
+        CHECK (Situacao IN ('ABERTO', 'EM_ANALISE', 'ATENDIDO', 'ARQUIVADO')),
+    CONSTRAINT ck_DESAFIO_OPORTUNIDADE_Tipo
+        CHECK (Tipo IN ('DESAFIO', 'OPORTUNIDADE'))
 ) ENGINE = InnoDB;
 
 
--- =====================================================================
--- ESPECIALIZAÇÃO (total e disjunta)
---   Disjunção: imposta pelos triggers trg_DESAFIO_* e trg_OPORTUNIDADE_*.
---   Totalidade: responsabilidade da aplicação (ver bloco final).
--- =====================================================================
-
--- 19. DESAFIO
-CREATE TABLE DESAFIO (
-    Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
-    CONSTRAINT pk_DESAFIO PRIMARY KEY (Cod_desafio_oportunidade),
-    CONSTRAINT fk_DESAFIO_DESAFIO_OPORTUNIDADE
-        FOREIGN KEY (Cod_desafio_oportunidade)
-        REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
-        ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE = InnoDB;
-
--- 20. OPORTUNIDADE
-CREATE TABLE OPORTUNIDADE (
-    Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
-    CONSTRAINT pk_OPORTUNIDADE PRIMARY KEY (Cod_desafio_oportunidade),
-    CONSTRAINT fk_OPORTUNIDADE_DESAFIO_OPORTUNIDADE
-        FOREIGN KEY (Cod_desafio_oportunidade)
-        REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
-        ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE = InnoDB;
-
 
 -- =====================================================================
--- RELACIONAMENTOS N:N — TABELAS DE JUNÇÃO
+-- RELACIONAMENTOS N:N E TERNÁRIO — TABELAS DE JUNÇÃO
 -- =====================================================================
 
 -- 9. DOCENTE_PROJETO_ACADEMICO — relacionamento ORIENTA
@@ -198,43 +177,53 @@ CREATE TABLE DOCENTE_PROJETO_ACADEMICO (
         ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE = InnoDB;
 
--- 10. EMPRESA_PROJETO_ACADEMICO — relacionamento IMPLEMENTA
---     Data_inicio na PK para guardar o histórico de implementações.
-CREATE TABLE EMPRESA_PROJETO_ACADEMICO (
-    CNPJ        CHAR(14)    NOT NULL,
-    Cod_projeto VARCHAR(20) NOT NULL,
-    Data_inicio DATE        NOT NULL,
-    Situacao    VARCHAR(20) NOT NULL,
-    CONSTRAINT pk_EMPRESA_PROJETO_ACADEMICO PRIMARY KEY (CNPJ, Cod_projeto, Data_inicio),
-    CONSTRAINT fk_EMPRESA_PROJETO_ACADEMICO_EMPRESA
+-- 10. IMPLEMENTA — relacionamento ternário IMPLEMENTA (entidade associativa)
+--     Liga EMPRESA, PROJETO_ACADEMICO e DESAFIO_OPORTUNIDADE. Uma mesma
+--     implementação (CNPJ, Cod_projeto, Data_inicio) pode atender a várias
+--     demandas: uma linha por demanda, todas com a mesma Situacao
+--     (trg_IMPLEMENTA_bi). Data_inicio na PK guarda o histórico.
+CREATE TABLE IMPLEMENTA (
+    CNPJ                     CHAR(14)    NOT NULL,
+    Cod_projeto              VARCHAR(20) NOT NULL,
+    Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
+    Data_inicio              DATE        NOT NULL,
+    Situacao                 VARCHAR(20) NOT NULL,
+    CONSTRAINT pk_IMPLEMENTA
+        PRIMARY KEY (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio),
+    CONSTRAINT fk_IMPLEMENTA_EMPRESA
         FOREIGN KEY (CNPJ)
         REFERENCES EMPRESA (CNPJ)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT fk_EMPRESA_PROJETO_ACADEMICO_PROJETO_ACADEMICO
+    CONSTRAINT fk_IMPLEMENTA_PROJETO_ACADEMICO
         FOREIGN KEY (Cod_projeto)
         REFERENCES PROJETO_ACADEMICO (Cod_projeto)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT ck_EMPRESA_PROJETO_ACADEMICO_Situacao
+    CONSTRAINT fk_IMPLEMENTA_DESAFIO_OPORTUNIDADE
+        FOREIGN KEY (Cod_desafio_oportunidade)
+        REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT ck_IMPLEMENTA_Situacao
         CHECK (Situacao IN ('PLANEJADO', 'EM_ANDAMENTO', 'CONCLUIDO', 'CANCELADO'))
 ) ENGINE = InnoDB;
 
--- 11. EMPRESA_OPORTUNIDADE — relacionamento INTERESSE
+-- 11. EMPRESA_DESAFIO_OPORTUNIDADE — relacionamento INTERESSE
 --     Data_interesse na PK para guardar o histórico de interesse.
-CREATE TABLE EMPRESA_OPORTUNIDADE (
-    CNPJ             CHAR(14)    NOT NULL,
-    Cod_oportunidade VARCHAR(20) NOT NULL,
-    Data_interesse   DATE        NOT NULL,
-    Nivel_interesse  VARCHAR(10) NOT NULL,
-    CONSTRAINT pk_EMPRESA_OPORTUNIDADE PRIMARY KEY (CNPJ, Cod_oportunidade, Data_interesse),
-    CONSTRAINT fk_EMPRESA_OPORTUNIDADE_EMPRESA
+CREATE TABLE EMPRESA_DESAFIO_OPORTUNIDADE (
+    CNPJ                     CHAR(14)    NOT NULL,
+    Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
+    Data_interesse           DATE        NOT NULL,
+    Nivel_interesse          VARCHAR(10) NOT NULL,
+    CONSTRAINT pk_EMPRESA_DESAFIO_OPORTUNIDADE
+        PRIMARY KEY (CNPJ, Cod_desafio_oportunidade, Data_interesse),
+    CONSTRAINT fk_EMPRESA_DESAFIO_OPORTUNIDADE_EMPRESA
         FOREIGN KEY (CNPJ)
         REFERENCES EMPRESA (CNPJ)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT fk_EMPRESA_OPORTUNIDADE_OPORTUNIDADE
-        FOREIGN KEY (Cod_oportunidade)
-        REFERENCES OPORTUNIDADE (Cod_desafio_oportunidade)
+    CONSTRAINT fk_EMPRESA_DESAFIO_OPORTUNIDADE_DESAFIO_OPORTUNIDADE
+        FOREIGN KEY (Cod_desafio_oportunidade)
+        REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT ck_EMPRESA_OPORTUNIDADE_Nivel_interesse
+    CONSTRAINT ck_EMPRESA_DESAFIO_OPORTUNIDADE_Nivel_interesse
         CHECK (Nivel_interesse IN ('BAIXO', 'MEDIO', 'ALTO'))
 ) ENGINE = InnoDB;
 
@@ -284,25 +273,25 @@ CREATE TABLE DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (
         ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE = InnoDB;
 
--- 15. DOCENTE_OPORTUNIDADE — relacionamento COMPATIBILIDADE
-CREATE TABLE DOCENTE_OPORTUNIDADE (
-    Matricula        VARCHAR(20) NOT NULL,
-    Cod_oportunidade VARCHAR(20) NOT NULL,
-    Grau_aderencia   VARCHAR(10) NOT NULL,
-    Justificativa    TEXT        NOT NULL,
-    CONSTRAINT pk_DOCENTE_OPORTUNIDADE PRIMARY KEY (Matricula, Cod_oportunidade),
-    CONSTRAINT fk_DOCENTE_OPORTUNIDADE_DOCENTE
+-- 15. DOCENTE_DESAFIO_OPORTUNIDADE — relacionamento COMPATIBILIDADE
+CREATE TABLE DOCENTE_DESAFIO_OPORTUNIDADE (
+    Matricula                VARCHAR(20) NOT NULL,
+    Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
+    Grau_aderencia           VARCHAR(10) NOT NULL,
+    Justificativa            TEXT        NOT NULL,
+    CONSTRAINT pk_DOCENTE_DESAFIO_OPORTUNIDADE
+        PRIMARY KEY (Matricula, Cod_desafio_oportunidade),
+    CONSTRAINT fk_DOCENTE_DESAFIO_OPORTUNIDADE_DOCENTE
         FOREIGN KEY (Matricula)
         REFERENCES DOCENTE (Matricula)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT fk_DOCENTE_OPORTUNIDADE_OPORTUNIDADE
-        FOREIGN KEY (Cod_oportunidade)
-        REFERENCES OPORTUNIDADE (Cod_desafio_oportunidade)
+    CONSTRAINT fk_DOCENTE_DESAFIO_OPORTUNIDADE_DESAFIO_OPORTUNIDADE
+        FOREIGN KEY (Cod_desafio_oportunidade)
+        REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT ck_DOCENTE_OPORTUNIDADE_Grau_aderencia
+    CONSTRAINT ck_DOCENTE_DESAFIO_OPORTUNIDADE_Grau_aderencia
         CHECK (Grau_aderencia IN ('BAIXO', 'MEDIO', 'ALTO'))
 ) ENGINE = InnoDB;
-
 
 -- =====================================================================
 -- ATRIBUTOS MULTIVALORADOS
@@ -348,50 +337,24 @@ CREATE TABLE SETOR_INDUSTRIAL_AREA_ATUACAO (
 
 DELIMITER $$
 
--- Especialização disjunta: um código não pode estar em DESAFIO e em
--- OPORTUNIDADE ao mesmo tempo.
+-- Situação da implementação: as linhas de IMPLEMENTA com o mesmo
+-- (CNPJ, Cod_projeto, Data_inicio) são uma única implementação que atende a
+-- várias demandas e devem ter a mesma Situacao.
+-- Só há trigger de INSERT: um trigger não pode alterar outras linhas da
+-- própria tabela (erro 1442), e um BEFORE UPDATE rejeitaria o UPDATE em lote
+-- que muda todas as linhas da implementação de uma vez (ver bloco final).
 
-CREATE TRIGGER trg_DESAFIO_bi
-BEFORE INSERT ON DESAFIO
+CREATE TRIGGER trg_IMPLEMENTA_bi
+BEFORE INSERT ON IMPLEMENTA
 FOR EACH ROW
 BEGIN
-    IF EXISTS (SELECT 1 FROM OPORTUNIDADE
-               WHERE Cod_desafio_oportunidade = NEW.Cod_desafio_oportunidade) THEN
+    IF EXISTS (SELECT 1 FROM IMPLEMENTA
+               WHERE CNPJ = NEW.CNPJ
+                 AND Cod_projeto = NEW.Cod_projeto
+                 AND Data_inicio = NEW.Data_inicio
+                 AND Situacao <> NEW.Situacao) THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Disjunção violada: código já cadastrado em OPORTUNIDADE';
-    END IF;
-END$$
-
-CREATE TRIGGER trg_DESAFIO_bu
-BEFORE UPDATE ON DESAFIO
-FOR EACH ROW
-BEGIN
-    IF EXISTS (SELECT 1 FROM OPORTUNIDADE
-               WHERE Cod_desafio_oportunidade = NEW.Cod_desafio_oportunidade) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Disjunção violada: código já cadastrado em OPORTUNIDADE';
-    END IF;
-END$$
-
-CREATE TRIGGER trg_OPORTUNIDADE_bi
-BEFORE INSERT ON OPORTUNIDADE
-FOR EACH ROW
-BEGIN
-    IF EXISTS (SELECT 1 FROM DESAFIO
-               WHERE Cod_desafio_oportunidade = NEW.Cod_desafio_oportunidade) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Disjunção violada: código já cadastrado em DESAFIO';
-    END IF;
-END$$
-
-CREATE TRIGGER trg_OPORTUNIDADE_bu
-BEFORE UPDATE ON OPORTUNIDADE
-FOR EACH ROW
-BEGIN
-    IF EXISTS (SELECT 1 FROM DESAFIO
-               WHERE Cod_desafio_oportunidade = NEW.Cod_desafio_oportunidade) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Disjunção violada: código já cadastrado em DESAFIO';
+            SET MESSAGE_TEXT = 'Situacao diferente das demais linhas da mesma implementação';
     END IF;
 END$$
 
@@ -448,8 +411,6 @@ DELIMITER ;
 -- PK/FK/CHECK nem por trigger sem impedir a primeira inserção. A
 -- aplicação deve inserir os registros dependentes na mesma transação.
 --
---   * Especialização total: todo DESAFIO_OPORTUNIDADE aparece em
---     DESAFIO ou em OPORTUNIDADE (a disjunção é imposta pelos triggers).
 --   * Todo DEPARTAMENTO tem ao menos 1 DOCENTE (VINCULA).
 --   * Toda EMPRESA atua em ao menos 1 SETOR_INDUSTRIAL (ATUA).
 --   * Todo DESAFIO_OPORTUNIDADE exige ao menos 1 AREA_CONHECIMENTO (EXIGE).
@@ -457,4 +418,9 @@ DELIMITER ;
 --   * Toda EXPERTISE tem ao menos 1 palavra-chave em EXPERTISE_PALAVRA_CHAVE.
 --   * Todo SETOR_INDUSTRIAL tem ao menos 1 área de atuação em
 --     SETOR_INDUSTRIAL_AREA_ATUACAO.
+--
+-- Também fica com a aplicação:
+--   * Ao mudar a Situacao de uma implementação, atualizar todas as linhas
+--     de IMPLEMENTA com o mesmo (CNPJ, Cod_projeto, Data_inicio) num único
+--     UPDATE (o trigger trg_IMPLEMENTA_bi só verifica o INSERT).
 -- =====================================================================
