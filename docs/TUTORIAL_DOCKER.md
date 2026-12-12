@@ -81,6 +81,7 @@ Uso: `./scripts/db.sh <comando> [argumentos]`
 | `test` | Executa `sql/teste_ddl.sql`. Exige que o `ddl` já tenha sido aplicado |
 | `seed` | Executa `sql/povoamento.sql` (80 docentes, 150 projetos, 60 empresas, 120 desafios/oportunidades). Se os dados do teste não existirem, roda o `test` antes. Recusa se o banco já estiver povoado |
 | `reset` | `ddl` + `test` + `seed`: recria e povoa o banco sem reiniciar o container |
+| `test-consultas` | Executa `sql/teste_consultas.sql`, que valida `consultas/consulta_3.sql` e `consultas/consulta_8.sql`: compara com consultas de referência, confere invariantes e casos do povoamento e aplica mutações desfeitas com `ROLLBACK`. Exige o banco povoado (`reset`). Termina com `FALHAS=0` e `OK`, ou com erro se alguma linha da conferência tiver `FALHA`. A variável `CONSULTAS_DIR` permite testar uma cópia das consultas em outra pasta |
 | `shell` | Abre o console `mysql` já conectado ao banco (sair com `exit`) |
 | `sql <arquivo>` | Executa um arquivo `.sql` do seu computador no banco |
 | `logs` | Mostra os logs do MySQL em tempo real (`Ctrl+C` para sair) |
@@ -121,6 +122,7 @@ OK: DDL aplicado: 18 tabelas (esperado 18), 4 triggers (esperado 4).
 
 - **Alterei o `sql/ddl.sql`:** rode `./scripts/db.sh reset`. O banco é recriado do zero e os testes rodam de novo.
 - **Quero testar consultas:** escreva-as em um arquivo `.sql` e rode `./scripts/db.sh sql arquivo.sql`, ou use `./scripts/db.sh shell` / DBeaver.
+- **Alterei a consulta 3 ou 8:** rode `./scripts/db.sh test-consultas`. O teste usa os próprios arquivos de `consultas/`, sem cópia.
 - **Lembre-se:** não há persistência. `down`, `restart` ou desligar o computador apagam tudo. Para voltar ao estado de trabalho: `up` → `reset`.
 
 ## 7. Conectar pelo DBeaver
