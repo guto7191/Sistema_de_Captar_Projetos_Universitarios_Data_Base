@@ -19,6 +19,8 @@ readonly DDL="sql/ddl.sql"
 readonly TESTE="sql/teste_ddl.sql"
 readonly POVOAMENTO="sql/povoamento.sql"
 readonly TESTE_CONSULTAS="sql/teste_consultas.sql"
+readonly PROCEDURES=(procedures/questao_1.sql procedures/questao_2.sql)
+readonly TESTE_PROCEDURES="sql/teste_procedures.sql"
 
 # ---------- saída colorida (desligada fora de terminal) ----------
 if [[ -t 1 ]]; then
@@ -169,10 +171,62 @@ cmd_test_consultas() {
     fi
 }
 
+# Quantidade de rotinas das questões 1 e 2 carregadas no banco.
+rotinas_carregadas() {
+    mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.ROUTINES
+                       WHERE ROUTINE_SCHEMA = '$BANCO'
+                         AND ROUTINE_NAME IN ('fn_calcular_aderencia',
+                                              'sp_classificar_oportunidades',
+                                              'fn_calcular_potencial_empresa',
+                                              'sp_relatorio_potencial_parcerias');"
+}
+
+cmd_procedures() {
+    local arquivo
+    for arquivo in "${PROCEDURES[@]}"; do
+        [[ -r "$arquivo" ]] || erro "arquivo não encontrado: $arquivo"
+    done
+    verificar_rodando
+    banco_existe || erro "o banco $BANCO não existe. Rode antes: ./scripts/db.sh reset"
+    for arquivo in "${PROCEDURES[@]}"; do
+        info "Carregando $arquivo..."
+        # Sem --force: qualquer erro aqui é um defeito das rotinas.
+        mysql_exec "$BANCO" < "$arquivo"
+    done
+    local funcoes procedures tabela
+    funcoes="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = '$BANCO' AND ROUTINE_TYPE = 'FUNCTION';")"
+    procedures="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = '$BANCO' AND ROUTINE_TYPE = 'PROCEDURE';")"
+    tabela="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '$BANCO' AND TABLE_NAME = 'RELATORIO_PROSPECCAO';")"
+    ok "Rotinas carregadas: $funcoes functions (esperado 2), $procedures procedures (esperado 2), RELATORIO_PROSPECCAO: $tabela (esperado 1)."
+}
+
+cmd_test_procedures() {
+    [[ -r "$TESTE_PROCEDURES" ]] || erro "arquivo não encontrado: $TESTE_PROCEDURES"
+    verificar_rodando
+    banco_existe || erro "o banco $BANCO não existe. Rode antes: ./scripts/db.sh reset"
+    docente_existe D004 || erro "o banco não está povoado. Rode antes: ./scripts/db.sh reset"
+    [[ "$(rotinas_carregadas)" == "4" ]] \
+        || erro "as functions/procedures não estão carregadas. Rode antes: ./scripts/db.sh procedures"
+    info "Executando $TESTE_PROCEDURES..."
+    # Sem --force: qualquer erro SQL é um defeito (das rotinas ou do teste).
+    local saida
+    if ! saida="$(mysql_exec --table "$BANCO" < "$TESTE_PROCEDURES")"; then
+        echo "$saida"
+        erro "o teste parou por um erro SQL (mensagem acima)."
+    fi
+    echo "$saida"
+    if grep -q 'FALHAS=0' <<<"$saida"; then
+        ok "Procedures das questões 1 e 2 validadas: nenhuma falha."
+    else
+        erro "há verificações com FALHA (tabela acima)."
+    fi
+}
+
 cmd_reset() {
     cmd_ddl
     cmd_test
     cmd_seed
+    cmd_procedures
 }
 
 cmd_shell() {
@@ -210,7 +264,10 @@ Comandos:
   seed          Executa $POVOAMENTO (roda o test antes, se preciso)
   test-consultas
                 Valida consultas/consulta_3.sql e consulta_8.sql ($TESTE_CONSULTAS)
-  reset         ddl + test + seed (recria e povoa o banco sem reiniciar o container)
+  procedures    Carrega as functions/procedures das questões 1 e 2 (procedures/)
+  test-procedures
+                Valida as functions/procedures ($TESTE_PROCEDURES)
+  reset         ddl + test + seed + procedures (recria e povoa o banco sem reiniciar o container)
   shell         Abre o console mysql no banco $BANCO
   sql <arquivo> Executa um arquivo .sql do host no banco
   logs          Mostra os logs do MySQL (Ctrl+C para sair)
@@ -240,6 +297,8 @@ main() {
         test)    cmd_test ;;
         seed)    cmd_seed ;;
         test-consultas) cmd_test_consultas ;;
+        procedures) cmd_procedures ;;
+        test-procedures) cmd_test_procedures ;;
         reset)   cmd_reset ;;
         shell)   cmd_shell ;;
         sql)     cmd_sql "$@" ;;
