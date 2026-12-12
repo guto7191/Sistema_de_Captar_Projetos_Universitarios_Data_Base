@@ -43,7 +43,7 @@ O container sobe **vazio**. O banco só é criado quando você roda `./scripts/d
 ├── scripts/
 │   └── db.sh               # automação (up, ddl, test, shell...)
 └── sql/
-    ├── ddl.sql             # cria o banco e as 20 tabelas
+    ├── ddl.sql             # cria o banco e as 18 tabelas
     ├── teste_ddl.sql       # inserções válidas e inválidas
     └── povoamento.sql      # povoamento com volume médio (roda após o teste)
 ```
@@ -81,6 +81,7 @@ Uso: `./scripts/db.sh <comando> [argumentos]`
 | `test` | Executa `sql/teste_ddl.sql`. Exige que o `ddl` já tenha sido aplicado |
 | `seed` | Executa `sql/povoamento.sql` (80 docentes, 150 projetos, 60 empresas, 120 desafios/oportunidades). Se os dados do teste não existirem, roda o `test` antes. Recusa se o banco já estiver povoado |
 | `reset` | `ddl` + `test` + `seed`: recria e povoa o banco sem reiniciar o container |
+| `test-consultas` | Executa `sql/teste_consultas.sql`, que valida `consultas/consulta_3.sql` e `consultas/consulta_8.sql`: compara com consultas de referência, confere invariantes e casos do povoamento e aplica mutações desfeitas com `ROLLBACK`. Exige o banco povoado (`reset`). Termina com `FALHAS=0` e `OK`, ou com erro se alguma linha da conferência tiver `FALHA`. A variável `CONSULTAS_DIR` permite testar uma cópia das consultas em outra pasta |
 | `shell` | Abre o console `mysql` já conectado ao banco (sair com `exit`) |
 | `sql <arquivo>` | Executa um arquivo `.sql` do seu computador no banco |
 | `logs` | Mostra os logs do MySQL em tempo real (`Ctrl+C` para sair) |
@@ -94,7 +95,7 @@ O script pode ser chamado de qualquer pasta (`/caminho/do/repo/scripts/db.sh up`
 `./scripts/db.sh ddl`
 ```
 ==> Aplicando sql/ddl.sql (recria o banco sistema_captacao_projetos do zero)...
-OK: DDL aplicado: 20 tabelas (esperado 20), 7 triggers (esperado 7).
+OK: DDL aplicado: 18 tabelas (esperado 18), 4 triggers (esperado 4).
 ```
 
 `./scripts/db.sh test` — primeiro aparecem 23 linhas `ERROR ...`. **Elas são esperadas**: a parte 2 do `teste_ddl.sql` tenta, de propósito, inserir dados que violam as restrições (FK, NOT NULL, UNIQUE, CHECK e triggers). Cada comando inválido tem, no arquivo, um comentário `-- ESPERADO: ERRO <código>`. No final aparece a conferência, em que `Esperado` deve ser igual a `Encontrado` em todas as linhas:
@@ -121,6 +122,7 @@ OK: DDL aplicado: 20 tabelas (esperado 20), 7 triggers (esperado 7).
 
 - **Alterei o `sql/ddl.sql`:** rode `./scripts/db.sh reset`. O banco é recriado do zero e os testes rodam de novo.
 - **Quero testar consultas:** escreva-as em um arquivo `.sql` e rode `./scripts/db.sh sql arquivo.sql`, ou use `./scripts/db.sh shell` / DBeaver.
+- **Alterei a consulta 3 ou 8:** rode `./scripts/db.sh test-consultas`. O teste usa os próprios arquivos de `consultas/`, sem cópia.
 - **Lembre-se:** não há persistência. `down`, `restart` ou desligar o computador apagam tudo. Para voltar ao estado de trabalho: `up` → `reset`.
 
 ## 7. Conectar pelo DBeaver

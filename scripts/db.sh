@@ -18,6 +18,7 @@ readonly SENHA_ROOT="root"          # igual ao docker-compose.yml
 readonly DDL="sql/ddl.sql"
 readonly TESTE="sql/teste_ddl.sql"
 readonly POVOAMENTO="sql/povoamento.sql"
+readonly TESTE_CONSULTAS="sql/teste_consultas.sql"
 
 # ---------- saída colorida (desligada fora de terminal) ----------
 if [[ -t 1 ]]; then
@@ -89,7 +90,7 @@ cmd_ddl() {
     local tabelas triggers
     tabelas="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '$BANCO';")"
     triggers="$(mysql_exec -N -e "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = '$BANCO';")"
-    ok "DDL aplicado: $tabelas tabelas (esperado 20), $triggers triggers (esperado 7)."
+    ok "DDL aplicado: $tabelas tabelas (esperado 18), $triggers triggers (esperado 4)."
 }
 
 cmd_test() {
@@ -119,9 +120,53 @@ cmd_seed() {
         SELECT (SELECT COUNT(*) FROM DOCENTE)              AS Docentes,
                (SELECT COUNT(*) FROM PROJETO_ACADEMICO)    AS Projetos,
                (SELECT COUNT(*) FROM EMPRESA)              AS Empresas,
-               (SELECT COUNT(*) FROM OPORTUNIDADE)         AS Oportunidades,
-               (SELECT COUNT(*) FROM DESAFIO)              AS Desafios;"
+               (SELECT COUNT(*) FROM DESAFIO_OPORTUNIDADE
+                 WHERE Tipo = 'OPORTUNIDADE')              AS Oportunidades,
+               (SELECT COUNT(*) FROM DESAFIO_OPORTUNIDADE
+                 WHERE Tipo = 'DESAFIO')                   AS Desafios;"
     ok "Povoamento aplicado."
+}
+
+# Expande as linhas "-- @captura <consulta> <tabela>" de $TESTE_CONSULTAS
+# para que o resultado da consulta do arquivo fique numa tabela temporária.
+expandir_capturas() {
+    local dir="$1"
+    awk -v dir="$dir" '
+        /^-- @captura [A-Za-z0-9_]+ [A-Za-z0-9_]+[[:space:]]*$/ {
+            arquivo = dir "/" $3 ".sql"
+            print "DROP TEMPORARY TABLE IF EXISTS " $4 ";"
+            print "CREATE TEMPORARY TABLE " $4 " AS"
+            while ((getline linha < arquivo) > 0) print linha
+            close(arquivo)
+            next
+        }
+        { print }
+    ' "$TESTE_CONSULTAS"
+}
+
+cmd_test_consultas() {
+    # CONSULTAS_DIR permite testar uma cópia das consultas (padrão: consultas).
+    local dir="${CONSULTAS_DIR:-consultas}"
+    local consulta
+    for consulta in consulta_3 consulta_8; do
+        [[ -r "$dir/$consulta.sql" ]] || erro "arquivo não encontrado: $dir/$consulta.sql"
+    done
+    verificar_rodando
+    banco_existe || erro "o banco $BANCO não existe. Rode antes: ./scripts/db.sh reset"
+    docente_existe D004 || erro "o banco não está povoado. Rode antes: ./scripts/db.sh reset"
+    info "Executando $TESTE_CONSULTAS sobre $dir/consulta_3.sql e $dir/consulta_8.sql..."
+    # Sem --force: qualquer erro SQL é um defeito (das consultas ou do teste).
+    local saida
+    if ! saida="$(expandir_capturas "$dir" | mysql_exec --table "$BANCO")"; then
+        echo "$saida"
+        erro "o teste parou por um erro SQL (mensagem acima)."
+    fi
+    echo "$saida"
+    if grep -q 'FALHAS=0' <<<"$saida"; then
+        ok "Consultas 3 e 8 validadas: nenhuma falha."
+    else
+        erro "há verificações com FALHA (tabela acima)."
+    fi
 }
 
 cmd_reset() {
@@ -163,6 +208,8 @@ Comandos:
   ddl           Aplica $DDL (recria o banco $BANCO)
   test          Executa $TESTE (inserções válidas e inválidas)
   seed          Executa $POVOAMENTO (roda o test antes, se preciso)
+  test-consultas
+                Valida consultas/consulta_3.sql e consulta_8.sql ($TESTE_CONSULTAS)
   reset         ddl + test + seed (recria e povoa o banco sem reiniciar o container)
   shell         Abre o console mysql no banco $BANCO
   sql <arquivo> Executa um arquivo .sql do host no banco
@@ -192,6 +239,7 @@ main() {
         ddl)     cmd_ddl ;;
         test)    cmd_test ;;
         seed)    cmd_seed ;;
+        test-consultas) cmd_test_consultas ;;
         reset)   cmd_reset ;;
         shell)   cmd_shell ;;
         sql)     cmd_sql "$@" ;;
