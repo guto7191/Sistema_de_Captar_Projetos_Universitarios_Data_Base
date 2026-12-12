@@ -212,7 +212,7 @@ CREATE TABLE EMPRESA_DESAFIO_OPORTUNIDADE (
     CNPJ                     CHAR(14)    NOT NULL,
     Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
     Data_interesse           DATE        NOT NULL,
-    Nivel_interesse          VARCHAR(10) NOT NULL,
+    Nivel_interesse          DECIMAL(4,2) NOT NULL,
     CONSTRAINT pk_EMPRESA_DESAFIO_OPORTUNIDADE
         PRIMARY KEY (CNPJ, Cod_desafio_oportunidade, Data_interesse),
     CONSTRAINT fk_EMPRESA_DESAFIO_OPORTUNIDADE_EMPRESA
@@ -224,7 +224,7 @@ CREATE TABLE EMPRESA_DESAFIO_OPORTUNIDADE (
         REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT ck_EMPRESA_DESAFIO_OPORTUNIDADE_Nivel_interesse
-        CHECK (Nivel_interesse IN ('BAIXO', 'MEDIO', 'ALTO'))
+        CHECK (Nivel_interesse BETWEEN 0 AND 10)
 ) ENGINE = InnoDB;
 
 -- 12. EMPRESA_SETOR_INDUSTRIAL — relacionamento ATUA
@@ -277,7 +277,7 @@ CREATE TABLE DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (
 CREATE TABLE DOCENTE_DESAFIO_OPORTUNIDADE (
     Matricula                VARCHAR(20) NOT NULL,
     Cod_desafio_oportunidade VARCHAR(20) NOT NULL,
-    Grau_aderencia           VARCHAR(10) NOT NULL,
+    Grau_aderencia           DECIMAL(4,2) NOT NULL,
     Justificativa            TEXT        NOT NULL,
     CONSTRAINT pk_DOCENTE_DESAFIO_OPORTUNIDADE
         PRIMARY KEY (Matricula, Cod_desafio_oportunidade),
@@ -290,7 +290,7 @@ CREATE TABLE DOCENTE_DESAFIO_OPORTUNIDADE (
         REFERENCES DESAFIO_OPORTUNIDADE (Cod_desafio_oportunidade)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT ck_DOCENTE_DESAFIO_OPORTUNIDADE_Grau_aderencia
-        CHECK (Grau_aderencia IN ('BAIXO', 'MEDIO', 'ALTO'))
+        CHECK (Grau_aderencia BETWEEN 0 AND 10)
 ) ENGINE = InnoDB;
 
 -- =====================================================================

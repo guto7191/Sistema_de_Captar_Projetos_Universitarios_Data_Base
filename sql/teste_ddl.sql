@@ -119,13 +119,13 @@ INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Co
 
 -- Compatibilidade só com DO01 (DO03 fica sem docentes compatíveis: pergunta P6).
 INSERT INTO DOCENTE_DESAFIO_OPORTUNIDADE (Matricula, Cod_desafio_oportunidade, Grau_aderencia, Justificativa) VALUES
-    ('D001', 'DO01', 'ALTO',  'Experiência em detecção de defeitos (projeto P001)'),
-    ('D003', 'DO01', 'MEDIO', 'Experiência em otimização de processos produtivos');
+    ('D001', 'DO01', 9.50, 'Experiência em detecção de defeitos (projeto P001)'),
+    ('D003', 'DO01', 6.50, 'Experiência em otimização de processos produtivos');
 
 -- Histórico de interesse: duas datas para o mesmo par empresa/oportunidade.
 INSERT INTO EMPRESA_DESAFIO_OPORTUNIDADE (CNPJ, Cod_desafio_oportunidade, Data_interesse, Nivel_interesse) VALUES
-    ('12345678000190', 'DO01', '2025-05-10', 'MEDIO'),
-    ('12345678000190', 'DO01', '2025-08-20', 'ALTO');
+    ('12345678000190', 'DO01', '2025-05-10', 6.00),
+    ('12345678000190', 'DO01', '2025-08-20', 8.50);
 
 -- Implementação de P001 pela empresa, atendendo à oportunidade DO01.
 INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao) VALUES
@@ -212,13 +212,13 @@ VALUES ('DO94', 'S01', 'Tipo inválido', '2025-01-01', 'ALTA', 'ABERTO', 'PROBLE
 INSERT INTO IMPLEMENTA (CNPJ, Cod_projeto, Cod_desafio_oportunidade, Data_inicio, Situacao)
 VALUES ('98765432000110', 'P003', 'DO03', '2026-02-01', 'NEGOCIANDO');
 
--- ESPERADO: ERRO 3819 (Grau_aderencia fora do domínio)
+-- ESPERADO: ERRO 3819 (Grau_aderencia fora da faixa 0–10)
 INSERT INTO DOCENTE_DESAFIO_OPORTUNIDADE (Matricula, Cod_desafio_oportunidade, Grau_aderencia, Justificativa)
-VALUES ('D002', 'DO01', 'TOTAL', 'Grau inválido');
+VALUES ('D002', 'DO01', 10.50, 'Grau inválido');
 
--- ESPERADO: ERRO 3819 (Nivel_interesse fora do domínio)
+-- ESPERADO: ERRO 3819 (Nivel_interesse fora da faixa 0–10)
 INSERT INTO EMPRESA_DESAFIO_OPORTUNIDADE (CNPJ, Cod_desafio_oportunidade, Data_interesse, Nivel_interesse)
-VALUES ('98765432000110', 'DO03', '2025-09-01', 'NENHUM');
+VALUES ('98765432000110', 'DO03', '2025-09-01', 10.50);
 
 -- ---------- Trigger: situação da implementação ----------
 
