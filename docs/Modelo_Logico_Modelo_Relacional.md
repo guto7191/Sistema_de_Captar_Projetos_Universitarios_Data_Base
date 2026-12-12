@@ -57,6 +57,11 @@ Tipo do desafio/oportunidade:
 
 - DESAFIO_OPORTUNIDADE.Tipo — NOT NULL, domínio {DESAFIO, OPORTUNIDADE}: cada registro é exatamente um dos dois tipos.
 
+Graus numéricos (permitem calcular médias):
+
+- DOCENTE_DESAFIO_OPORTUNIDADE.Grau_aderencia — NOT NULL, DECIMAL(4,2), entre 0.00 e 10.00.
+- EMPRESA_DESAFIO_OPORTUNIDADE.Nivel_interesse — NOT NULL, DECIMAL(4,2), entre 0.00 e 10.00.
+
 Participações mínimas que PK/FK não garantem (verificadas por trigger ou pela aplicação):
 
 - Todo DEPARTAMENTO tem ao menos 1 DOCENTE (VINCULA).
