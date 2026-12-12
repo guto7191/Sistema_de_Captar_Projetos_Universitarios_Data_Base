@@ -40,12 +40,17 @@ O container sobe **vazio**. O banco só é criado quando você roda `./scripts/d
 ```
 .
 ├── docker-compose.yml      # definição do container MySQL 8.2
+├── procedures/
+│   ├── questao_1.sql       # fn_calcular_aderencia + sp_classificar_oportunidades
+│   └── questao_2.sql       # RELATORIO_PROSPECCAO + fn_calcular_potencial_empresa
+│                           #   + sp_relatorio_potencial_parcerias
 ├── scripts/
 │   └── db.sh               # automação (up, ddl, test, shell...)
 └── sql/
     ├── ddl.sql             # cria o banco e as 18 tabelas
     ├── teste_ddl.sql       # inserções válidas e inválidas
-    └── povoamento.sql      # povoamento com volume médio (roda após o teste)
+    ├── povoamento.sql      # povoamento com volume médio (roda após o teste)
+    └── teste_procedures.sql # valida as functions/procedures das questões 1 e 2
 ```
 
 A pasta `sql/` é montada **somente leitura** em `/sql` dentro do container.
@@ -80,7 +85,9 @@ Uso: `./scripts/db.sh <comando> [argumentos]`
 | `ddl` | Aplica `sql/ddl.sql`, que apaga e recria o banco `sistema_captacao_projetos`. Ao final mostra quantas tabelas (esperado 20) e triggers (esperado 7) existem |
 | `test` | Executa `sql/teste_ddl.sql`. Exige que o `ddl` já tenha sido aplicado |
 | `seed` | Executa `sql/povoamento.sql` (80 docentes, 150 projetos, 60 empresas, 120 desafios/oportunidades). Se os dados do teste não existirem, roda o `test` antes. Recusa se o banco já estiver povoado |
-| `reset` | `ddl` + `test` + `seed`: recria e povoa o banco sem reiniciar o container |
+| `reset` | `ddl` + `test` + `seed` + `procedures`: recria e povoa o banco e carrega as rotinas, sem reiniciar o container |
+| `procedures` | Carrega `procedures/questao_1.sql` e `procedures/questao_2.sql`: cria a tabela `RELATORIO_PROSPECCAO` (se não existir) e recria as functions e procedures, **sem executá-las**. Ao final mostra quantas functions (esperado 2) e procedures (esperado 2) existem. O `ddl` apaga as rotinas; o `reset` já as recarrega |
+| `test-procedures` | Executa `sql/teste_procedures.sql`, que valida as functions e procedures das questões 1 e 2 contra consultas de referência, dentro de transações desfeitas com `ROLLBACK` (o banco continua igual ao povoamento). Exige o banco povoado e as rotinas carregadas (`reset`). Termina com `FALHAS=0` e `OK`, ou com erro se alguma linha da conferência tiver `FALHA` |
 | `test-consultas` | Executa `sql/teste_consultas.sql`, que valida `consultas/consulta_3.sql` e `consultas/consulta_8.sql`: compara com consultas de referência, confere invariantes e casos do povoamento e aplica mutações desfeitas com `ROLLBACK`. Exige o banco povoado (`reset`). Termina com `FALHAS=0` e `OK`, ou com erro se alguma linha da conferência tiver `FALHA`. A variável `CONSULTAS_DIR` permite testar uma cópia das consultas em outra pasta |
 | `shell` | Abre o console `mysql` já conectado ao banco (sair com `exit`) |
 | `sql <arquivo>` | Executa um arquivo `.sql` do seu computador no banco |
@@ -123,6 +130,13 @@ OK: DDL aplicado: 18 tabelas (esperado 18), 4 triggers (esperado 4).
 - **Alterei o `sql/ddl.sql`:** rode `./scripts/db.sh reset`. O banco é recriado do zero e os testes rodam de novo.
 - **Quero testar consultas:** escreva-as em um arquivo `.sql` e rode `./scripts/db.sh sql arquivo.sql`, ou use `./scripts/db.sh shell` / DBeaver.
 - **Alterei a consulta 3 ou 8:** rode `./scripts/db.sh test-consultas`. O teste usa os próprios arquivos de `consultas/`, sem cópia.
+- **Alterei uma procedure ou function:** rode `./scripts/db.sh procedures` e depois `./scripts/db.sh test-procedures`.
+- **Quero executar as procedures:** pelo `./scripts/db.sh shell` (ou DBeaver):
+  ```sql
+  CALL sp_classificar_oportunidades();               -- questão 1
+  CALL sp_relatorio_potencial_parcerias('S01');      -- questão 2 (código do setor)
+  ```
+  As procedures não abrem transação. O `CALL` da questão 1 altera `DOCENTE_DESAFIO_OPORTUNIDADE` e o da questão 2 grava em `RELATORIO_PROSPECCAO`. Para só olhar o resultado, use `START TRANSACTION;` antes e `ROLLBACK;` depois. Se alguma delas for executada sem `ROLLBACK`, o `test-consultas` e o `test-procedures` deixam de valer até um `./scripts/db.sh reset`.
 - **Lembre-se:** não há persistência. `down`, `restart` ou desligar o computador apagam tudo. Para voltar ao estado de trabalho: `up` → `reset`.
 
 ## 7. Conectar pelo DBeaver

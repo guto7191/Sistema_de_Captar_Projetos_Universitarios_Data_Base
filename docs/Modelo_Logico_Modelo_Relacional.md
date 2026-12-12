@@ -44,6 +44,12 @@ Notação: PK = chave primária; FK → TABELA(coluna) = chave estrangeira e a c
 
 18. SETOR_INDUSTRIAL_AREA_ATUACAO (Cod_setor PK/FK → SETOR_INDUSTRIAL(Cod_setor), Area_atuacao PK)
 
+## TABELAS DE RELATÓRIO
+
+19. RELATORIO_PROSPECCAO — relatório de potencial de parceria (CNPJ PK/FK → EMPRESA(CNPJ), Cod_setor PK/FK → SETOR_INDUSTRIAL(Cod_setor), Data_geracao PK, Qtd_oportunidades, Qtd_docentes, Qtd_projetos, Pontuacao, Classificacao)
+
+Criada por `procedures/questao_2.sql` (não por `sql/ddl.sql`) e preenchida pela procedure `sp_relatorio_potencial_parcerias`.
+
 ## RESTRIÇÕES DE INTEGRIDADE
 
 Nulabilidade das chaves estrangeiras dos relacionamentos 1:N:
@@ -61,6 +67,11 @@ Graus numéricos (permitem calcular médias):
 
 - DOCENTE_DESAFIO_OPORTUNIDADE.Grau_aderencia — NOT NULL, DECIMAL(4,2), entre 0.00 e 10.00.
 - EMPRESA_DESAFIO_OPORTUNIDADE.Nivel_interesse — NOT NULL, DECIMAL(4,2), entre 0.00 e 10.00.
+
+Relatório de prospecção:
+
+- RELATORIO_PROSPECCAO.Classificacao — NOT NULL, domínio {ALTO, MEDIO, BAIXO}.
+- A PK (CNPJ, Cod_setor, Data_geracao) impede registros duplicados da mesma empresa e setor na mesma data de geração.
 
 Participações mínimas que PK/FK não garantem (verificadas por trigger ou pela aplicação):
 
