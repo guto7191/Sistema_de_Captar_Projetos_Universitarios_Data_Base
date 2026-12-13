@@ -1,5 +1,5 @@
 -- =====================================================================
--- Teste das consultas 3 e 8 — Sistema de Captação e Prospecção de
+-- Teste das consultas 2, 3 e 8 — Sistema de Captação e Prospecção de
 -- Projetos Universitários
 --
 -- Executar com o banco povoado (ddl + teste_ddl + povoamento):
@@ -78,9 +78,11 @@ SET @contagens_base = (
         (SELECT COUNT(*) FROM DOCENTE_EXPERTISE),
         (SELECT COUNT(*) FROM IMPLEMENTA)));
 
+-- @captura consulta_2 R2_base
 -- @captura consulta_3 R3_base
 -- @captura consulta_8 R8_base
 
+SET @n2_base = (SELECT COUNT(*) FROM R2_base);
 SET @n3_base = (SELECT COUNT(*) FROM R3_base);
 SET @n8_base = (SELECT COUNT(*) FROM R8_base);
 
@@ -123,6 +125,42 @@ SELECT '1', 'Q8: colunas na ordem e com os nomes esperados', '0', COUNT(*)
         SELECT Cod_oportunidade, Oportunidade, Matricula, Docente,
                Qtd_areas_exigidas, Qtd_areas_com_experiencia FROM R8_base) t;
 
+CREATE TEMPORARY TABLE FORMA2 (
+    Cod_oportunidade     VARCHAR(20),
+    Oportunidade         TEXT,
+    Setor_industrial     VARCHAR(150),
+    Qtd_areas_requeridas BIGINT,
+    Docentes_compativeis TEXT
+);
+INSERT INTO FORMA2 SELECT * FROM R2_base;
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Q2: colunas na ordem e com os nomes esperados', '0', COUNT(*)
+  FROM (SELECT * FROM FORMA2
+        EXCEPT
+        SELECT Cod_oportunidade, Oportunidade, Setor_industrial,
+               Qtd_areas_requeridas, Docentes_compativeis FROM R2_base) t;
+
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Q2: oportunidades duplicadas', '0',
+       COUNT(*) - COUNT(DISTINCT Cod_oportunidade) FROM R2_base;
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Q2: linhas com alguma coluna NULL ou lista de docentes vazia', '0', COUNT(*)
+  FROM R2_base
+ WHERE Cod_oportunidade IS NULL OR Oportunidade IS NULL OR Setor_industrial IS NULL
+    OR Qtd_areas_requeridas IS NULL OR Docentes_compativeis IS NULL
+    OR Docentes_compativeis = '';
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Q2: linhas com Qtd_areas_requeridas < 1', '0', COUNT(*)
+  FROM R2_base WHERE Qtd_areas_requeridas < 1;
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Q2: maior Docentes_compativeis abaixo de group_concat_max_len', 'sim',
+       IF(MAX(LENGTH(Docentes_compativeis)) < @@SESSION.group_concat_max_len, 'sim', 'não')
+  FROM R2_base;
+-- O separador ', ' só é seguro se nenhum nome de docente o contiver.
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '1', 'Nomes de docente que contêm o separador \', \'', '0', COUNT(*)
+  FROM DOCENTE WHERE Nome LIKE '%, %';
+
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
 SELECT '1', 'Q3: pares (Matricula, Cod_oportunidade) duplicados', '0',
        COUNT(*) - COUNT(DISTINCT Matricula, Cod_oportunidade) FROM R3_base;
@@ -150,7 +188,8 @@ SELECT '1', 'Q8: linhas com Qtd_areas_com_experiencia <> Qtd_areas_exigidas', '0
 -- Regressão: linha de base do povoamento atual. A correção é garantida
 -- pela parte 2; estes números só avisam que o resultado mudou.
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
-VALUES ('1', 'Q3: linhas (linha de base)', '109', @n3_base),
+VALUES ('1', 'Q2: linhas (linha de base)', '69',  @n2_base),
+       ('1', 'Q3: linhas (linha de base)', '109', @n3_base),
        ('1', 'Q8: linhas (linha de base)', '63',  @n8_base);
 
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
@@ -256,7 +295,54 @@ SELECT C.Cod_desafio_oportunidade AS Cod_oportunidade,
                                     WHERE DP.Cod_projeto = PR.Cod_projeto
                                       AND DP.Matricula = C.Matricula))));
 
+-- Q2: OPORTUNIDADE com área exigida e sem área exigida que nenhum
+-- docente domine. Docentes: quem domina alguma área exigida.
+CREATE TEMPORARY TABLE O2 AS
+SELECT O.Cod_desafio_oportunidade AS Cod_oportunidade,
+       O.Descricao                AS Oportunidade,
+       S.Nome                     AS Setor_industrial,
+       (SELECT COUNT(*) FROM DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO XO
+         WHERE XO.Cod_desafio_oportunidade = O.Cod_desafio_oportunidade)
+                                  AS Qtd_areas_requeridas,
+       (SELECT GROUP_CONCAT(D.Nome ORDER BY D.Nome SEPARATOR ', ')
+          FROM DOCENTE D
+         WHERE EXISTS (SELECT 1
+                         FROM DOCENTE_EXPERTISE DE
+                         JOIN EXPERTISE E ON E.Cod_expertise = DE.Cod_expertise
+                         JOIN DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO XO
+                           ON XO.Cod_area = E.Cod_area
+                        WHERE DE.Matricula = D.Matricula
+                          AND XO.Cod_desafio_oportunidade = O.Cod_desafio_oportunidade))
+                                  AS Docentes_compativeis
+  FROM DESAFIO_OPORTUNIDADE O
+  JOIN SETOR_INDUSTRIAL S ON S.Cod_setor = O.Cod_setor
+ WHERE O.Tipo = 'OPORTUNIDADE'
+   AND EXISTS (SELECT 1 FROM DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO XO
+                WHERE XO.Cod_desafio_oportunidade = O.Cod_desafio_oportunidade)
+   AND NOT EXISTS (
+        SELECT 1 FROM DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO XO
+         WHERE XO.Cod_desafio_oportunidade = O.Cod_desafio_oportunidade
+           AND NOT EXISTS (SELECT 1
+                             FROM DOCENTE_EXPERTISE DE
+                             JOIN EXPERTISE E ON E.Cod_expertise = DE.Cod_expertise
+                            WHERE E.Cod_area = XO.Cod_area));
+
 SET SESSION group_concat_max_len = DEFAULT;
+
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '2', 'Q2: linhas da consulta que faltam no oráculo', '0', COUNT(*)
+  FROM (SELECT Cod_oportunidade, Oportunidade, Setor_industrial,
+               Qtd_areas_requeridas, Docentes_compativeis FROM R2_base
+        EXCEPT
+        SELECT Cod_oportunidade, Oportunidade, Setor_industrial,
+               Qtd_areas_requeridas, Docentes_compativeis FROM O2) t;
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '2', 'Q2: linhas do oráculo que faltam na consulta', '0', COUNT(*)
+  FROM (SELECT Cod_oportunidade, Oportunidade, Setor_industrial,
+               Qtd_areas_requeridas, Docentes_compativeis FROM O2
+        EXCEPT
+        SELECT Cod_oportunidade, Oportunidade, Setor_industrial,
+               Qtd_areas_requeridas, Docentes_compativeis FROM R2_base) t;
 
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
 SELECT '2', 'Q3: linhas da consulta que faltam no oráculo', '0', COUNT(*)
@@ -292,6 +378,29 @@ SELECT '2', 'Q8: linhas do oráculo que faltam na consulta', '0', COUNT(*)
 -- =====================================================================
 -- PARTE 3 — INVARIANTES
 -- =====================================================================
+
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '3', 'Q2: linhas que não são do tipo OPORTUNIDADE', '0', COUNT(*)
+  FROM R2_base R
+  JOIN DESAFIO_OPORTUNIDADE O ON O.Cod_desafio_oportunidade = R.Cod_oportunidade
+ WHERE O.Tipo <> 'OPORTUNIDADE';
+-- Cobertura coletiva: nenhuma linha tem área exigida sem docente.
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '3', 'Q2: linhas com área exigida sem nenhum docente', '0', COUNT(*)
+  FROM R2_base R
+ WHERE EXISTS (SELECT 1 FROM DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO X
+                WHERE X.Cod_desafio_oportunidade = R.Cod_oportunidade
+                  AND NOT EXISTS (SELECT 1 FROM DOCENTE_EXPERTISE DE
+                                    JOIN EXPERTISE E ON E.Cod_expertise = DE.Cod_expertise
+                                   WHERE E.Cod_area = X.Cod_area));
+-- Q2 é mais ampla que a Q8: toda oportunidade da Q8 tem docente com
+-- projeto em todas as áreas, mas nem sempre com expertise cadastrada,
+-- então só se mede a sobreposição.
+SET @n8_oport = (SELECT COUNT(DISTINCT Cod_oportunidade) FROM R8_base);
+INSERT INTO MEDICAO (Item, Valor)
+SELECT 'Oportunidades da Q8 que também estão na Q2',
+       CONCAT(COUNT(DISTINCT R8.Cod_oportunidade), ' de ', @n8_oport)
+  FROM R8_base R8 JOIN R2_base R2 ON R2.Cod_oportunidade = R8.Cod_oportunidade;
 
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
 SELECT '3', 'Pares da Q8 que não estão na Q3 (Q8 deve estar contida na Q3)', '0', COUNT(*)
@@ -377,6 +486,27 @@ SELECT '3', 'Q8: há docente com expertise em todas as áreas que fica de fora',
 -- =====================================================================
 -- PARTE 4 — CASOS CONFERIDOS À MÃO NO POVOAMENTO
 -- =====================================================================
+
+-- Q2: A18 (Nanotecnologia) não tem expertise (povoamento.sql, P1/P6).
+-- DO41 e DO113 exigem só A18; DO11, DO27, DO54, DO68 e DO82 exigem A18
+-- junto com áreas cobertas e também ficam de fora.
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '4', 'Q2: oportunidades que exigem A18 (sem docente)', '0', COUNT(*)
+  FROM R2_base
+ WHERE Cod_oportunidade IN ('DO11', 'DO27', 'DO41', 'DO54', 'DO68', 'DO82', 'DO113');
+-- DO42 exige A03 e A12: 15 docentes dominam alguma das duas.
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '4', 'Q2: DO42 com 2 áreas e 15 docentes', '2/15',
+       COALESCE((SELECT CONCAT(Qtd_areas_requeridas, '/',
+                               1 + LENGTH(Docentes_compativeis)
+                                 - LENGTH(REPLACE(Docentes_compativeis, ', ', ',')))
+                   FROM R2_base WHERE Cod_oportunidade = 'DO42'),
+                'ausente');
+-- DO103 não tem compatibilidade registrada (P6), mas A01 e A11 têm
+-- docentes com expertise: a Q2 usa expertise, não DOCENTE_DESAFIO_OPORTUNIDADE.
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '4', 'Q2: DO103 presente (expertise cobre A01 e A11)', 'sim',
+       IF(EXISTS (SELECT 1 FROM R2_base WHERE Cod_oportunidade = 'DO103'), 'sim', 'não');
 
 -- D001/DO01: DO01 exige A01, A02, A03 (teste_ddl.sql). D001 coordena P001,
 -- que implementou a própria DO01 (A01, A02, A03); também orienta P017
@@ -464,6 +594,48 @@ SELECT '4', 'Projetos sem coordenador, concluídos e com implementação', '0', 
 -- Só DML dentro das transações (DDL faria commit implícito). As
 -- capturas criam tabelas temporárias, que não fazem commit.
 -- =====================================================================
+
+-- ---------- MQ2a: DO42 passa a exigir A18 (nenhum docente) ----------
+START TRANSACTION;
+INSERT INTO DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO (Cod_desafio_oportunidade, Cod_area)
+VALUES ('DO42', 'A18');
+-- @captura consulta_2 R2_m
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2a: DO42 + A18 some da Q2', 'não',
+       IF(EXISTS (SELECT 1 FROM R2_m WHERE Cod_oportunidade = 'DO42'), 'sim', 'não');
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2a: Q2 perde só a DO42', @n2_base - 1, COUNT(*) FROM R2_m;
+ROLLBACK;
+
+-- ---------- MQ2b: um docente passa a dominar A18 ----------
+-- DO41 e DO113 (só A18) e DO11, DO27, DO54, DO68, DO82 (A18 + áreas
+-- cobertas) entram; D018 não tem expertise e passa a constar nelas.
+START TRANSACTION;
+INSERT INTO EXPERTISE (Cod_expertise, Cod_area, Nome, Descricao)
+VALUES ('E900', 'A18', 'Nanomateriais (teste)', 'Expertise criada só pela mutação MQ2b.');
+INSERT INTO DOCENTE_EXPERTISE (Matricula, Cod_expertise) VALUES ('D018', 'E900');
+-- @captura consulta_2 R2_m
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2b: com expertise em A18, as 7 oportunidades entram', '7', COUNT(*)
+  FROM R2_m
+ WHERE Cod_oportunidade IN ('DO11', 'DO27', 'DO41', 'DO54', 'DO68', 'DO82', 'DO113');
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2b: DO41 lista só o docente novo',
+       (SELECT Nome FROM DOCENTE WHERE Matricula = 'D018'),
+       COALESCE((SELECT Docentes_compativeis FROM R2_m WHERE Cod_oportunidade = 'DO41'),
+                'ausente');
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2b: Q2 ganha exatamente 7 linhas', @n2_base + 7, COUNT(*) FROM R2_m;
+ROLLBACK;
+
+-- ---------- MQ2c: DO42 vira DESAFIO ----------
+START TRANSACTION;
+UPDATE DESAFIO_OPORTUNIDADE SET Tipo = 'DESAFIO' WHERE Cod_desafio_oportunidade = 'DO42';
+-- @captura consulta_2 R2_m
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'MQ2c: DO42 como DESAFIO some da Q2', 'não',
+       IF(EXISTS (SELECT 1 FROM R2_m WHERE Cod_oportunidade = 'DO42'), 'sim', 'não');
+ROLLBACK;
 
 -- ---------- M1: projeto que sustenta D024/DO42 deixa de estar concluído ----------
 START TRANSACTION;
@@ -718,8 +890,16 @@ SELECT '5', 'Contagens das tabelas iguais às da base após os ROLLBACKs', @cont
         (SELECT COUNT(*) FROM DOCENTE_EXPERTISE),
         (SELECT COUNT(*) FROM IMPLEMENTA));
 
+-- @captura consulta_2 R2_pos
 -- @captura consulta_3 R3_pos
 -- @captura consulta_8 R8_pos
+
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'Q2 após os ROLLBACKs: linhas da base que sumiram', '0', COUNT(*)
+  FROM (SELECT * FROM R2_base EXCEPT SELECT * FROM R2_pos) t;
+INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
+SELECT '5', 'Q2 após os ROLLBACKs: linhas novas', '0', COUNT(*)
+  FROM (SELECT * FROM R2_pos EXCEPT SELECT * FROM R2_base) t;
 
 INSERT INTO RESULTADO (Parte, Teste, Esperado, Encontrado)
 SELECT '5', 'Q3 após os ROLLBACKs: linhas da base que sumiram', '0', COUNT(*)

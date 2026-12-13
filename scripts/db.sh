@@ -150,13 +150,13 @@ cmd_test_consultas() {
     # CONSULTAS_DIR permite testar uma cópia das consultas (padrão: consultas).
     local dir="${CONSULTAS_DIR:-consultas}"
     local consulta
-    for consulta in consulta_3 consulta_8; do
+    for consulta in consulta_2 consulta_3 consulta_8; do
         [[ -r "$dir/$consulta.sql" ]] || erro "arquivo não encontrado: $dir/$consulta.sql"
     done
     verificar_rodando
     banco_existe || erro "o banco $BANCO não existe. Rode antes: ./scripts/db.sh reset"
     docente_existe D004 || erro "o banco não está povoado. Rode antes: ./scripts/db.sh reset"
-    info "Executando $TESTE_CONSULTAS sobre $dir/consulta_3.sql e $dir/consulta_8.sql..."
+    info "Executando $TESTE_CONSULTAS sobre $dir/consulta_2.sql, $dir/consulta_3.sql e $dir/consulta_8.sql..."
     # Sem --force: qualquer erro SQL é um defeito (das consultas ou do teste).
     local saida
     if ! saida="$(expandir_capturas "$dir" | mysql_exec --table "$BANCO")"; then
@@ -165,7 +165,7 @@ cmd_test_consultas() {
     fi
     echo "$saida"
     if grep -q 'FALHAS=0' <<<"$saida"; then
-        ok "Consultas 3 e 8 validadas: nenhuma falha."
+        ok "Consultas 2, 3 e 8 validadas: nenhuma falha."
     else
         erro "há verificações com FALHA (tabela acima)."
     fi
@@ -263,7 +263,7 @@ Comandos:
   test          Executa $TESTE (inserções válidas e inválidas)
   seed          Executa $POVOAMENTO (roda o test antes, se preciso)
   test-consultas
-                Valida consultas/consulta_3.sql e consulta_8.sql ($TESTE_CONSULTAS)
+                Valida consultas/consulta_2.sql, consulta_3.sql e consulta_8.sql ($TESTE_CONSULTAS)
   procedures    Carrega as functions/procedures das questões 1 e 2 (procedures/)
   test-procedures
                 Valida as functions/procedures ($TESTE_PROCEDURES)
