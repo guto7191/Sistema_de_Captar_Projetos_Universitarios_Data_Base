@@ -1,14 +1,23 @@
-SELECT D.nome AS Docente,
-	COUNT(DISTINCT E.Cod_expertise) AS Expertise,
-	COUNT(DISTINCT AC.Cod_area) AS Area_Conhecimento,
-	COUNT(DISTINCT PA.Cod_projeto) AS PROJETOS
-from EXPERTISE E
-JOIN AREA_CONHECIMENTO AC ON E.Cod_area = AC.Cod_area  
-JOIN DOCENTE_EXPERTISE DE ON E.Cod_expertise = DE.Cod_expertise 
-JOIN DOCENTE D ON DE.Matricula  = D.Matricula 
-JOIN DOCENTE_PROJETO_ACADEMICO DPA ON D.Matricula = DPA.Matricula 
-JOIN PROJETO_ACADEMICO PA ON DPA.Cod_projeto  = PA.Cod_projeto 
-GROUP BY D.nome
-HAVING COUNT(DISTINCT E.Cod_expertise) >= 3
-    AND COUNT(DISTINCT PA.Cod_projeto) >= 2
-ORDER BY D.nome;
+SELECT d.Nome AS nome_docente, experties_docente.qnt_areas AS qnt_areas_atuacao, projetos_docente.qnt_projetos
+FROM DOCENTE d
+INNER JOIN (
+    SELECT de.Matricula, COUNT(DISTINCT e.Cod_area) AS qnt_areas
+    FROM DOCENTE_EXPERTISE de
+    INNER JOIN EXPERTISE e ON e.Cod_expertise = de.Cod_expertise
+    GROUP BY de.Matricula
+    HAVING COUNT(DISTINCT e.Cod_area) >= 3
+) AS experties_docente -- partte 1 retorna qnt de area por docente, mostra as q é > 3
+    ON experties_docente.Matricula = d.Matricula
+INNER JOIN (
+    SELECT  dpa.Matricula, COUNT(DISTINCT pa.Cod_projeto) AS qnt_projetos
+    FROM DOCENTE_PROJETO_ACADEMICO dpa
+    INNER JOIN PROJETO_ACADEMICO pa ON pa.Cod_projeto = dpa.Cod_projeto
+    INNER JOIN IMPLEMENTA i ON i.Cod_projeto = pa.Cod_projeto
+    INNER JOIN DESAFIO_OPORTUNIDADE_AREA_CONHECIMENTO doac ON doac.Cod_desafio_oportunidade = i.Cod_desafio_oportunidade
+    INNER JOIN DOCENTE_EXPERTISE de_area ON de_area.Matricula = dpa.Matricula
+    INNER JOIN EXPERTISE e_area
+        ON e_area.Cod_expertise = de_area.Cod_expertise AND e_area.Cod_area = doac.Cod_area -- esse é o filtro que relaciona area do docente com a area do projeto, é onde a gnt une as duas partes
+    GROUP BY dpa.Matricula
+    HAVING COUNT(DISTINCT e_area.Cod_area) >= 2
+) AS projetos_docente -- pt2 retorna os projetos do docente associados à area q pegou la do docente 
+    ON projetos_docente.Matricula = d.Matricula;
